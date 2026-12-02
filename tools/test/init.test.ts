@@ -58,6 +58,17 @@ describe('init', () => {
       expect(actual[0]).toContain('My App');
     });
 
+    it('accepts a folder name whose package name, with -tooling, has 214 characters', () => {
+      expect(targetProblems({ ...accepted, path: `/work/${'a'.repeat(206)}` })).toEqual([]);
+    });
+
+    it('refuses a folder name that makes the package name longer than 214 characters', () => {
+      const actual = targetProblems({ ...accepted, path: `/work/${'a'.repeat(207)}` });
+      expect(actual).toEqual([
+        `The target's folder name must be at most 206 characters long, because npm allows at most 214 in the package name <folder>-tooling: ${'a'.repeat(207)}`,
+      ]);
+    });
+
     it('accepts a folder name with dots, underscores and digits', () => {
       expect(targetProblems({ ...accepted, path: '/work/app_2.0-x' })).toEqual([]);
     });

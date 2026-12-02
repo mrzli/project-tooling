@@ -30,6 +30,15 @@ export interface TargetFacts {
 // inside, starting with a letter or digit.
 const projectName = /^[a-z0-9][a-z0-9._-]*$/;
 
+// The suffix that the package name adds to the project's name.
+const packageSuffix = '-tooling';
+
+// The longest package name that npm accepts.
+const maxPackageNameLength = 214;
+
+// The longest project name whose package name npm accepts.
+const maxProjectNameLength = maxPackageNameLength - packageSuffix.length;
+
 // The name that the template's {{name}} placeholder stands for: the target's
 // folder name.
 export function targetName(path: string): string {
@@ -48,7 +57,12 @@ export function targetProblems(facts: TargetFacts): string[] {
     ...(projectName.test(name)
       ? []
       : [
-          `The target's folder name must be lowercase letters, digits, dots, hyphens and underscores, starting with a letter or digit, because the package is named <folder>-tooling: ${name}`,
+          `The target's folder name must be lowercase letters, digits, dots, hyphens and underscores, starting with a letter or digit, because the package is named <folder>${packageSuffix}: ${name}`,
+        ]),
+    ...(name.length <= maxProjectNameLength
+      ? []
+      : [
+          `The target's folder name must be at most ${String(maxProjectNameLength)} characters long, because npm allows at most ${String(maxPackageNameLength)} in the package name <folder>${packageSuffix}: ${name}`,
         ]),
     ...(facts.hasGit ? [] : [`${facts.path} is not a Git repository: it has no .git`]),
     ...facts.existingToolingPaths.map((path) => `${facts.path} has ${path} already`),

@@ -27,8 +27,9 @@ This repository's own rules for its tools, beside the general ones in
   - a file that the manifest lists is missing from the template, or a
     starting file holds a placeholder other than `{{name}}`;
   - the path is not an existing folder, its name cannot be part of a package
-    name (lowercase letters, digits, dots, hyphens, underscores), it has no
-    `.git`, or it has `bin/dev` or `tools/` already;
+    name (lowercase letters, digits, dots, hyphens, underscores, at most 206
+    characters, so that `<name>-tooling` fits npm's 214), it has no `.git`,
+    or it has `bin/dev` or `tools/` already;
   - the target has uncommitted changes in the paths init would write;
   - this repository has uncommitted changes under `template/`, because the
     commit init records would not describe what it copies.
