@@ -31,6 +31,11 @@ do not: their tooling lives in `~/projects/personal/mrzli-jslib/.meta`.
 - `template/tools/docs/conventions/shared/` is a copy of `.meta`'s
   `templates/library/docs/conventions/shared/`. Edit it there, then
   `bin/dev sync .` refreshes the copy.
+- A marker records the newest commit of this repository that changed
+  `template/`, which may sit on a branch other than the main one. Bring a
+  branch whose commits were synced into other projects into the main branch
+  by fast-forwarding, so that those commits keep their hashes. If it must be
+  rebased, run `bin/dev sync` on those projects again afterward.
 - Work in progress goes in `.scratch/`. Transient files go in
   `.scratch/temp/`, which Git ignores.
 
