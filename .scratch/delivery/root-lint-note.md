@@ -20,3 +20,34 @@ out", from `.meta` (2026-12-02), from trading-lab's move (its commits
   `tools/project-tooling.json`.
 - Depends on: none.
 - Status: in progress.
+
+### 2. The clock, the parent channel and Ctrl+C in DevInput
+
+Source: the handoff "the clock, the parent channel and Ctrl+C in DevInput",
+from trading-lab (2026-12-02), whose `tools/src/run-dev.ts` and
+`tools/src/lab.ts` read them today as recorded exceptions.
+
+- Decision: the owned `DevInput` (`template/tools/src/bootstrap/dev-input.ts`)
+  gains three effects that the owned `dev.ts` builds once, so a project's code
+  never reads them:
+  - `now: () => number`, the milliseconds since the epoch, from `Date.now`.
+  - `sendToParent: ((message: unknown) => void) | undefined`: when `bin/dev`
+    runs as a Bun child started with an IPC channel, sends a message to the
+    parent through `process.send` (documented in Bun's child-process docs,
+    "Inter-process communication"); `undefined` otherwise.
+  - `ignoringInterrupts: <T>(action: () => Promise<T>) => Promise<T>`: runs the
+    action while SIGINT is ignored by `bin/dev` (a no-op `SIGINT` listener,
+    removed afterward, also on failure), so a child that gets the interrupt
+    ends first and `bin/dev` ends cleanly.
+  When `bin/dev` restarts after an install while it has a parent channel, the
+  restart's child gets an IPC channel whose messages are forwarded to the
+  parent, so `sendToParent` works there too. The owned `tools/AGENTS.md`
+  rule "Only `src/dev.ts` reads process state" names the clock, the parent
+  channel and interrupts. Put the implementations that can be tested in
+  `bootstrap/` with tests; `dev.ts` only wires them. Then `bin/dev sync .`.
+- Model: fork of the main session (contained in `bootstrap/` and `dev.ts`,
+  shapes settled here).
+- Footprint: `template/tools/src/bootstrap/`, `template/tools/src/dev.ts`,
+  `template/tools/AGENTS.md`, their tests and copies, the marker.
+- Depends on: 1 (the owned `AGENTS.md` and the marker).
+- Status: agreed.
