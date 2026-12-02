@@ -9,7 +9,6 @@ import {
   symlink,
   writeFile,
 } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 
 import {
@@ -125,18 +124,19 @@ export async function removeFolder(path: string): Promise<void> {
   await rm(path, { recursive: true, force: true });
 }
 
-// Makes a new, empty folder in the system's temporary folder, its name
-// starting with prefix, and returns its path.
-export function makeTemporaryFolder(prefix: string): Promise<string> {
-  return mkdtemp(join(tmpdir(), prefix));
+// Makes a new, empty folder in temporaryFolder, its name starting with prefix,
+// and returns its path.
+export function makeTemporaryFolder(temporaryFolder: string, prefix: string): Promise<string> {
+  return mkdtemp(join(temporaryFolder, prefix));
 }
 
-// Makes a new, empty folder in the system's temporary folder, calls use with
-// its path, and removes the folder afterward, also when use throws.
+// Makes a new, empty folder in temporaryFolder, calls use with its path, and
+// removes the folder afterward, also when use throws.
 export async function withScratchFolder<Result>(
+  temporaryFolder: string,
   use: (folder: string) => Promise<Result>,
 ): Promise<Result> {
-  const folder = await makeTemporaryFolder('project-tooling-');
+  const folder = await makeTemporaryFolder(temporaryFolder, 'project-tooling-');
   try {
     return await use(folder);
   } finally {
