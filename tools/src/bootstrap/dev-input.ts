@@ -27,6 +27,8 @@ export interface DevInput {
   readonly ownerFolder: string;
   // The folder bin/dev started in, for relative paths in the arguments.
   readonly workingFolder: string;
+  // The system's folder for temporary files: TMPDIR, or the system's default.
+  readonly temporaryFolder: string;
   // The environment, without the mark of a restart after an install. Pass it
   // as the environment of every program that a command runs.
   readonly environment: Environment;

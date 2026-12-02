@@ -1,5 +1,6 @@
 #!/usr/bin/env bun
 // Copied from mrzli/project-tooling by its sync. Edit it there.
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 
 import {
@@ -36,6 +37,8 @@ const bun = process.execPath;
 const restart: readonly [string, ...string[]] = [bun, ...process.execArgv, import.meta.path];
 
 const workingFolder = process.cwd();
+
+const temporaryFolder = tmpdir();
 
 // Whether this process is the new one that an install started, and the
 // environment without that mark, in which every program runs but the new
@@ -113,6 +116,7 @@ async function main(words: readonly string[]): Promise<number> {
     projectFolder,
     ownerFolder: owner.path,
     workingFolder,
+    temporaryFolder,
     environment,
     bun,
     // isTTY is undefined when the standard input is no terminal, though its
