@@ -164,7 +164,7 @@ describe('install', () => {
     it('fails with how to set up a linked library that has no packages installed', async () => {
       const lab = world({ paths: [owner, join(owner, 'cli')] });
       expect(problemOf(await ensureToolPackages(tools, owner, bun, lab.effects))).toBe(
-        `the library cli in ${owner}/cli is not set up (it has no node_modules): set it up with ${owner}/.meta/bin/dev libs setup cli`,
+        `the library cli in ${owner}/cli is not set up (it has no node_modules): set it up with ${owner}/.meta/bin/dev libs setup --only cli`,
       );
       expect(lab.steps).toEqual([]);
       expect(lab.links.has(linkPath)).toBe(false);

@@ -169,7 +169,7 @@ async function ensureOwnerLink(
     // The tools read a library's source, which imports the library's own
     // dependencies, so the library needs its packages installed.
     if (!(await effects.pathExists(join(libraryFolder, 'node_modules')))) {
-      return `the library ${library} in ${libraryFolder} is not set up (it has no node_modules): set it up with ${join(ownerFolder, '.meta/bin/dev')} libs setup ${library}`;
+      return `the library ${library} in ${libraryFolder} is not set up (it has no node_modules): set it up with ${join(ownerFolder, '.meta/bin/dev')} libs setup --only ${library}`;
     }
   }
   const linkPath = join(toolsFolder, ownerLinkFile);
