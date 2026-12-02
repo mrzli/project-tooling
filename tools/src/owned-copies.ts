@@ -17,6 +17,8 @@ import {
 export interface OwnedCopiesEffects {
   // Reads a text file, or returns undefined when it is missing.
   readonly readText: (path: string) => Promise<string | undefined>;
+  // Reads a file's bytes, or returns undefined when it is missing.
+  readonly readBytes: (path: string) => Promise<Uint8Array | undefined>;
   // The paths of the files below a folder, relative to it, or none when the
   // folder is missing.
   readonly listFiles: (folder: string) => Promise<readonly string[]>;
@@ -38,9 +40,9 @@ export async function checkOwnedCopies(
     }),
   );
   for (const file of [...manifest.files, ...folderFiles.flat()].toSorted()) {
-    const templateText = await effects.readText(join(templateFolder, file));
-    const projectText = await effects.readText(join(repositoryFolder, file));
-    const problem = copyProblem(file, templateText, projectText);
+    const templateBytes = await effects.readBytes(join(templateFolder, file));
+    const projectBytes = await effects.readBytes(join(repositoryFolder, file));
+    const problem = copyProblem(file, templateBytes, projectBytes);
     if (problem !== undefined) {
       problems.push(problem);
     }
@@ -78,19 +80,19 @@ export function manifestCoverage(templateFiles: readonly string[], manifest: Man
 }
 
 // The problem with the project's copy of an owned file, or undefined when it
-// equals the template's.
+// has the template's bytes.
 export function copyProblem(
   file: string,
-  templateText: string | undefined,
-  projectText: string | undefined,
+  templateBytes: Uint8Array | undefined,
+  projectBytes: Uint8Array | undefined,
 ): string | undefined {
-  if (templateText === undefined) {
+  if (templateBytes === undefined) {
     return `${file} is owned, but ${TEMPLATE_FOLDER}/${file} is missing`;
   }
-  if (projectText === undefined) {
+  if (projectBytes === undefined) {
     return `${file} is missing; copy it from ${TEMPLATE_FOLDER}/${file}`;
   }
-  return templateText === projectText
+  return equalBytes(templateBytes, projectBytes)
     ? undefined
     : `${file} differs from ${TEMPLATE_FOLDER}/${file}`;
 }
@@ -127,6 +129,10 @@ export function packageDifferences(
       .map((key) => `${owned.path}: ${name}.${key} differs from the template's`);
   });
   return [...fieldProblems, ...entryProblems];
+}
+
+function equalBytes(left: Uint8Array, right: Uint8Array): boolean {
+  return left.length === right.length && left.every((byte, index) => byte === right[index]);
 }
 
 function parseObject(text: string | undefined): Readonly<Record<string, unknown>> | undefined {

@@ -23,7 +23,7 @@ export interface TemplateCopyEffects extends ProjectFilesEffects {
   readonly out: (line: string) => void;
   readonly err: (line: string) => void;
   // Writes a file with its permission bits, with the folders it needs.
-  readonly writeFile: (path: string, content: string, mode: number) => Promise<void>;
+  readonly writeFile: (path: string, bytes: Uint8Array, mode: number) => Promise<void>;
   // Removes a folder with its contents, if it is there.
   readonly removeFolder: (path: string) => Promise<void>;
   // Makes the path a symbolic link to the target, with the folders it needs.

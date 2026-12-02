@@ -21,9 +21,17 @@ function effectsOf(
       shown.push(`err: ${line}`);
     },
     readText: (path) => Promise.resolve(files[path]),
+    readBytes: (path) => {
+      const content = files[path];
+      return Promise.resolve(content === undefined ? undefined : new TextEncoder().encode(content));
+    },
     readTemplateFile: (path) => {
       const content = files[path];
-      return Promise.resolve(content === undefined ? undefined : { content, mode: 0o644 });
+      return Promise.resolve(
+        content === undefined
+          ? undefined
+          : { bytes: new TextEncoder().encode(content), mode: 0o644 },
+      );
     },
     writeFile: () => Promise.resolve(),
     removeFolder: () => Promise.resolve(),

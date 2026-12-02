@@ -61,10 +61,14 @@ function worldOf(world: World = {}) {
     },
     readTemplateFile: (path) => {
       const content = files[path];
-      return Promise.resolve(content === undefined ? undefined : { content, mode: 0o755 });
+      return Promise.resolve(
+        content === undefined
+          ? undefined
+          : { bytes: new TextEncoder().encode(content), mode: 0o755 },
+      );
     },
-    writeFile: (path, content, mode) => {
-      done.push(`write ${path} ${mode.toString(8)}: ${content}`);
+    writeFile: (path, bytes, mode) => {
+      done.push(`write ${path} ${mode.toString(8)}: ${new TextDecoder().decode(bytes)}`);
       return Promise.resolve();
     },
     listFiles: (folder) =>

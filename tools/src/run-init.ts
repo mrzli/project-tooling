@@ -28,7 +28,7 @@ export interface InitEffects extends ProjectFilesEffects {
   // Writes a file, with the folders it needs.
   readonly writeText: (path: string, content: string) => Promise<void>;
   // Writes a file with its permission bits, with the folders it needs.
-  readonly writeFile: (path: string, content: string, mode: number) => Promise<void>;
+  readonly writeFile: (path: string, bytes: Uint8Array, mode: number) => Promise<void>;
   // What is at a path, following links.
   readonly pathKind: (path: string) => Promise<PathKind>;
   // Runs a step and returns its standard output, with its problem when it

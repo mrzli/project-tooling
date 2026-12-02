@@ -52,13 +52,25 @@ export async function writeText(path: string, content: string): Promise<void> {
 // The bits of a file's mode that are its permissions, such as 0o755.
 const permissionBits = 0o777;
 
-// Reads a text file with its permission bits, or returns undefined when it is
-// missing.
+// Reads a file's bytes, or returns undefined when it is missing.
+export async function readBytes(path: string): Promise<Uint8Array | undefined> {
+  try {
+    return await readFile(path);
+  } catch (error) {
+    if (hasCode(error, 'ENOENT')) {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
+// Reads a file's bytes with its permission bits, or returns undefined when it
+// is missing.
 export async function readTemplateFile(path: string): Promise<TemplateFile | undefined> {
-  const content = await readText(path);
-  return content === undefined
+  const bytes = await readBytes(path);
+  return bytes === undefined
     ? undefined
-    : { content, mode: (await stat(path)).mode & permissionBits };
+    : { bytes, mode: (await stat(path)).mode & permissionBits };
 }
 
 // Writes a file with its permission bits, with the folders it needs. It sets
@@ -66,11 +78,11 @@ export async function readTemplateFile(path: string): Promise<TemplateFile | und
 // and the process's umask reduces it.
 export async function writeFileWithMode(
   path: string,
-  content: string,
+  bytes: Uint8Array,
   mode: number,
 ): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, content);
+  await writeFile(path, bytes);
   await chmod(path, mode);
 }
 

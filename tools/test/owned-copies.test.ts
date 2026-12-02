@@ -17,6 +17,11 @@ const manifest: Manifest = {
 };
 const owned = manifest.package;
 const templateFiles = ['bin/dev', 'sync.json', 'tools/package.json', 'tools/src/bootstrap/a.ts'];
+// The UTF-8 bytes of a text.
+function bytesOf(text: string): Uint8Array {
+  return new TextEncoder().encode(text);
+}
+
 const packageText = JSON.stringify({
   name: 'x',
   type: 'module',
@@ -49,16 +54,27 @@ describe('owned-copies', () => {
   });
 
   describe('copyProblem()', () => {
-    it('finds nothing for equal texts', () => {
-      expect(copyProblem('bin/dev', 'a', 'a')).toBeUndefined();
+    it('finds nothing for equal bytes, also when they are not UTF-8', () => {
+      expect(copyProblem('bin/dev', bytesOf('a'), bytesOf('a'))).toBeUndefined();
+      expect(
+        copyProblem('bin/dev', new Uint8Array([0xff, 0xfe]), new Uint8Array([0xff, 0xfe])),
+      ).toBeUndefined();
+    });
+
+    it('tells apart bytes that decode to the same text', () => {
+      expect(copyProblem('bin/dev', new Uint8Array([0xff]), new Uint8Array([0xfe]))).toBe(
+        'bin/dev differs from template/bin/dev',
+      );
     });
 
     it('reports a different, a missing and an unknown copy', () => {
-      expect(copyProblem('bin/dev', 'a', 'b')).toBe('bin/dev differs from template/bin/dev');
-      expect(copyProblem('bin/dev', 'a', undefined)).toBe(
+      expect(copyProblem('bin/dev', bytesOf('a'), bytesOf('b'))).toBe(
+        'bin/dev differs from template/bin/dev',
+      );
+      expect(copyProblem('bin/dev', bytesOf('a'), undefined)).toBe(
         'bin/dev is missing; copy it from template/bin/dev',
       );
-      expect(copyProblem('bin/dev', undefined, 'a')).toBe(
+      expect(copyProblem('bin/dev', undefined, bytesOf('a'))).toBe(
         'bin/dev is owned, but template/bin/dev is missing',
       );
     });
@@ -100,6 +116,10 @@ describe('owned-copies', () => {
     function effectsOf(files: Readonly<Record<string, string>>) {
       return {
         readText: (path: string) => Promise.resolve(files[path]),
+        readBytes: (path: string) => {
+          const content = files[path];
+          return Promise.resolve(content === undefined ? undefined : bytesOf(content));
+        },
         listFiles: (folder: string) =>
           Promise.resolve(
             Object.keys(files)
@@ -125,6 +145,27 @@ describe('owned-copies', () => {
         [join(repository, 'tools/src/bootstrap/a.ts')]: 'a',
       };
       expect(await checkOwnedCopies(repository, manifest, effectsOf(files))).toEqual([]);
+    });
+
+    it('compares the owned files as bytes, not as decoded text', async () => {
+      const files = {
+        ...template,
+        [join(repository, 'bin/dev')]: 'dev',
+        [join(repository, 'tools/package.json')]: packageText,
+        [join(repository, 'tools/src/bootstrap/a.ts')]: 'a',
+      };
+      const bytes: Readonly<Record<string, Uint8Array>> = {
+        [join(repository, 'template/bin/dev')]: new Uint8Array([0xff]),
+        [join(repository, 'bin/dev')]: new Uint8Array([0xfe]),
+      };
+      const effects = {
+        ...effectsOf(files),
+        readBytes: (path: string) =>
+          Promise.resolve(bytes[path] ?? (path in files ? bytesOf(files[path] ?? '') : undefined)),
+      };
+      expect(await checkOwnedCopies(repository, manifest, effects)).toEqual([
+        'bin/dev differs from template/bin/dev',
+      ]);
     });
 
     it('reports changed, missing and extra files and a changed package part', async () => {

@@ -10,16 +10,16 @@ import { type Manifest, TEMPLATE_FOLDER } from './manifest';
 // The placeholder in the starting files for the project's name.
 const namePlaceholder = '{{name}}';
 
-// A file of the template: its text and its permission bits, such as 0o755.
+// A file of the template: its bytes and its permission bits, such as 0o755.
 export interface TemplateFile {
-  readonly content: string;
+  readonly bytes: Uint8Array;
   readonly mode: number;
 }
 
 // A file to write in a project, relative to it.
 export interface ProjectFile {
   readonly path: string;
-  readonly content: string;
+  readonly bytes: Uint8Array;
   readonly mode: number;
 }
 
@@ -62,8 +62,8 @@ export interface ProjectFilesEffects {
   // The paths of the files below a folder, relative to it, or none when the
   // folder is missing.
   readonly listFiles: (folder: string) => Promise<readonly string[]>;
-  // Reads a text file with its permission bits, or returns undefined when it
-  // is missing.
+  // Reads a file's bytes with its permission bits, or returns undefined when
+  // it is missing.
   readonly readTemplateFile: (path: string) => Promise<TemplateFile | undefined>;
 }
 
@@ -74,9 +74,11 @@ function projectPaths(manifest: Manifest, folderFiles: readonly string[]): strin
   return [...manifest.files, ...folderFiles, ...manifest.starting];
 }
 
-// The files to write in a new project named input.name, with the placeholders
-// of the starting files filled in, or every problem: a file that is missing,
-// and a starting file that still holds a placeholder after the filling.
+// The files to write in a new project named input.name, or every problem: a
+// file that is missing, a starting file that is not UTF-8 text, and a starting
+// file that still holds a placeholder after the filling. The owned files and
+// the files of the owned folders keep their bytes. The starting files are
+// UTF-8 text with the placeholders filled in.
 export function planProjectFiles(input: ProjectFilesInput): ProjectFiles {
   const { manifest, folderFiles, templateFiles, name } = input;
   const starting = new Set(manifest.starting);
@@ -92,10 +94,15 @@ export function planProjectFiles(input: ProjectFilesInput): ProjectFiles {
       files.push({ path, ...file });
       continue;
     }
-    const content = file.content.replaceAll(namePlaceholder, name);
+    const text = decodeUtf8(file.bytes);
+    if (text === undefined) {
+      problems.push(`${TEMPLATE_FOLDER}/${path} is not UTF-8 text`);
+      continue;
+    }
+    const content = text.replaceAll(namePlaceholder, name);
     const leftover = leftoverPlaceholder(content);
     if (leftover === undefined) {
-      files.push({ path, content, mode: file.mode });
+      files.push({ path, bytes: new TextEncoder().encode(content), mode: file.mode });
     } else {
       problems.push(`${TEMPLATE_FOLDER}/${path} has an unknown placeholder: ${leftover}`);
     }
@@ -130,10 +137,10 @@ export async function readProjectFiles(
 export async function writeProjectFiles(
   projectFolder: string,
   files: readonly ProjectFile[],
-  writeFile: (path: string, content: string, mode: number) => Promise<void>,
+  writeFile: (path: string, bytes: Uint8Array, mode: number) => Promise<void>,
 ): Promise<void> {
-  for (const { path, content, mode } of files) {
-    await writeFile(join(projectFolder, path), content, mode);
+  for (const { path, bytes, mode } of files) {
+    await writeFile(join(projectFolder, path), bytes, mode);
   }
 }
 
@@ -150,6 +157,16 @@ async function listFolderFiles(
     ),
   );
   return perFolder.flat();
+}
+
+// The text that the bytes encode in UTF-8, or undefined when they are not
+// valid UTF-8.
+function decodeUtf8(bytes: Uint8Array): string | undefined {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return undefined;
+  }
 }
 
 // The first placeholder, such as {{name}}, that a filled-in text still holds,

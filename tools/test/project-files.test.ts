@@ -18,10 +18,18 @@ const manifest: Manifest = {
 
 const folderFiles = ['tools/src/bootstrap/index.ts'];
 
+// The UTF-8 bytes of a text.
+function bytesOf(text: string): Uint8Array {
+  return new TextEncoder().encode(text);
+}
+
+// Bytes that are not valid UTF-8.
+const notUtf8 = new Uint8Array([0x61, 0xff, 0xfe, 0x00]);
+
 const templateFiles: ReadonlyMap<string, TemplateFile> = new Map([
-  ['bin/dev', { content: 'dev {{kept}}', mode: 0o755 }],
-  ['tools/src/bootstrap/index.ts', { content: 'index', mode: 0o644 }],
-  ['tools/package.json', { content: '{ "name": "{{name}}-tooling" }', mode: 0o600 }],
+  ['bin/dev', { bytes: bytesOf('dev {{kept}}'), mode: 0o755 }],
+  ['tools/src/bootstrap/index.ts', { bytes: bytesOf('index'), mode: 0o644 }],
+  ['tools/package.json', { bytes: bytesOf('{ "name": "{{name}}-tooling" }'), mode: 0o600 }],
 ]);
 
 describe('project-files', () => {
@@ -30,9 +38,9 @@ describe('project-files', () => {
       expect(planProjectFiles({ manifest, folderFiles, templateFiles, name: 'app' })).toEqual({
         kind: 'files',
         files: [
-          { path: 'bin/dev', content: 'dev {{kept}}', mode: 0o755 },
-          { path: 'tools/src/bootstrap/index.ts', content: 'index', mode: 0o644 },
-          { path: 'tools/package.json', content: '{ "name": "app-tooling" }', mode: 0o600 },
+          { path: 'bin/dev', bytes: bytesOf('dev {{kept}}'), mode: 0o755 },
+          { path: 'tools/src/bootstrap/index.ts', bytes: bytesOf('index'), mode: 0o644 },
+          { path: 'tools/package.json', bytes: bytesOf('{ "name": "app-tooling" }'), mode: 0o600 },
         ],
       });
     });
@@ -40,16 +48,38 @@ describe('project-files', () => {
     it('fills in every placeholder of the name', () => {
       const files = new Map([
         ...templateFiles,
-        ['tools/package.json', { content: '{{name}} {{name}}', mode: 0o644 }],
+        ['tools/package.json', { bytes: bytesOf('{{name}} {{name}}'), mode: 0o644 }],
       ]);
       const actual = planProjectFiles({ manifest, folderFiles, templateFiles: files, name: 'app' });
-      expect(actual.kind === 'files' ? actual.files.at(-1)?.content : undefined).toBe('app app');
+      expect(actual.kind === 'files' ? actual.files.at(-1)?.bytes : undefined).toEqual(
+        bytesOf('app app'),
+      );
+    });
+
+    it('passes the bytes of an owned file through as they are, also when they are not UTF-8', () => {
+      const files = new Map([...templateFiles, ['bin/dev', { bytes: notUtf8, mode: 0o755 }]]);
+      const actual = planProjectFiles({ manifest, folderFiles, templateFiles: files, name: 'app' });
+      expect(actual.kind === 'files' ? actual.files[0] : undefined).toEqual({
+        path: 'bin/dev',
+        bytes: notUtf8,
+        mode: 0o755,
+      });
+    });
+
+    it('reports a starting file that is not UTF-8 text', () => {
+      const files = new Map([
+        ...templateFiles,
+        ['tools/package.json', { bytes: notUtf8, mode: 0o644 }],
+      ]);
+      expect(
+        planProjectFiles({ manifest, folderFiles, templateFiles: files, name: 'app' }),
+      ).toEqual({ kind: 'problems', problems: ['template/tools/package.json is not UTF-8 text'] });
     });
 
     it('reports every missing file and every unknown placeholder of a starting file', () => {
       const files = new Map([
-        ['tools/src/bootstrap/index.ts', { content: 'index', mode: 0o644 }],
-        ['tools/package.json', { content: '{{name}} {{other}}', mode: 0o644 }],
+        ['tools/src/bootstrap/index.ts', { bytes: bytesOf('index'), mode: 0o644 }],
+        ['tools/package.json', { bytes: bytesOf('{{name}} {{other}}'), mode: 0o644 }],
       ]);
       expect(
         planProjectFiles({ manifest, folderFiles, templateFiles: files, name: 'app' }),
@@ -93,9 +123,9 @@ describe('project-files', () => {
       const written: string[] = [];
       await writeProjectFiles(
         '/work/app',
-        [{ path: 'bin/dev', content: 'dev', mode: 0o755 }],
-        (path, content, mode) => {
-          written.push(`${path} ${content} ${mode.toString(8)}`);
+        [{ path: 'bin/dev', bytes: bytesOf('dev'), mode: 0o755 }],
+        (path, bytes, mode) => {
+          written.push(`${path} ${new TextDecoder().decode(bytes)} ${mode.toString(8)}`);
           return Promise.resolve();
         },
       );
