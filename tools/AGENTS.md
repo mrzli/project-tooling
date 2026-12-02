@@ -1,0 +1,95 @@
+# The tools
+
+`bin/dev` is the project's one command for its development tasks, and `tools/`
+is its own package. Read `docs/conventions/project.md` before changing the
+tools: it holds this project's commands, checks and exceptions to the rules
+below.
+
+## Owned files
+
+These files are copied from `mrzli/project-tooling` by its sync, which
+overwrites them. Do not edit them here. Change them in `project-tooling` and
+sync:
+
+- `../bin/dev`
+- `AGENTS.md`, `.gitignore`, `.oxfmtrc.json`, `.oxlintrc.json`,
+  `bunfig.toml` and `tsconfig.json`
+- `src/dev.ts` and `test/dev.test.ts`
+- the folders `src/bootstrap/`, `test/bootstrap/` and
+  `docs/conventions/shared/`
+- in `package.json`: `private`, `type`, and the template's entries of
+  `scripts` and `devDependencies`
+
+Everything else is the project's own: `package.json`'s `name`, its
+`dependencies` and its other entries, `bun.lock`, the program in `src/`, its
+tests, and `docs/conventions/project.md`. `project-tooling.json` records the
+`project-tooling` commit that the tools were set up or last synced from. Only
+`project-tooling` writes it.
+
+## How bin/dev starts
+
+1. `bin/dev` runs `src/dev.ts` with Bun, without loading a `.env`, and with
+   the `@mrzli-jslib/source` condition, so linked libraries resolve to their
+   TypeScript source and need no build.
+2. `src/dev.ts` finds the owner folder: `mrzli-jslib` two levels above the
+   main checkout, found through Git's common folder, so a worktree finds it
+   too.
+3. Except for the shell's completion, `src/bootstrap/` checks the install. It
+   makes `.links/mrzli-jslib` a link to the owner folder, after checking that
+   each library linked as `link:.links/mrzli-jslib/<name>` exists and is set
+   up. Then it runs `bun install --frozen-lockfile` when the packages are
+   missing or came from another lockfile, manifest or checkout.
+4. After an install, `src/dev.ts` runs the same words again in a new process,
+   because Bun does not always find packages installed after it started. The
+   new process finds them installed. If it would install again, it stops
+   instead of looping.
+5. `src/dev.ts` imports `src/run-dev.ts`, the project's program, only then,
+   and calls its `runDev(input)`. The input holds all the process state that
+   the commands may use (`src/bootstrap/dev-input.ts`) and the output.
+
+`src/dev.ts` and `src/bootstrap/` import no package and nothing of the
+project's code, because they run before the install. `test/dev.test.ts`
+checks this.
+
+## Commands
+
+- `src/commands.ts` declares the commands once, for `@mrzli-jslib/cli`, which
+  reads the words, writes the help and usage errors, and answers the
+  completion. Declarations run nothing.
+- `src/run-dev.ts` maps each command to the code that runs it. Load a
+  command's code only when it runs, so help and completion stay fast.
+- Commands get typed values from `cli`. Never read the words by hand.
+- A usage error, including a bare `bin/dev`, exits 2. Report a usage problem
+  that the declaration cannot express with `cli`'s `usageError`.
+- `bin/dev` declares `archon-completion: __complete` in its first 1,024
+  bytes. Archon's completion runs `bin/dev __complete <words>`, discards
+  standard error, and completes nothing on a nonzero exit.
+- Never declare a command named `__complete`.
+
+## Rules
+
+- Read `docs/conventions/shared/` before changing code, tests or docs. It is
+  written for the libraries. In the tools, Bun's test runner replaces Vitest,
+  and tests sit in `test/`, one `<module>.test.ts` per module at the same
+  path as under `src/`, not in `test/unit/`.
+- Only `src/dev.ts` reads process state: the arguments, the environment, the
+  working folder and the script's location. It passes them down in `runDev`'s
+  input.
+- `runDev` builds the project's effects, such as running programs. Policy is
+  pure: it takes values and returns values, and receives its effects as
+  functions.
+- Import modules without `.ts` extensions. Oxlint checks this.
+- Pin dependencies exactly. `bunfig.toml` adds exact versions and admits only
+  versions at least three days old. Commit `bun.lock`.
+- Link a `@mrzli-jslib/*` library as
+  `"@mrzli-jslib/<name>": "link:.links/mrzli-jslib/<name>"`.
+- `bun test` needs `--conditions=@mrzli-jslib/source`, as the `test` script
+  passes it.
+
+## Testing a change
+
+- Run a changed command through `bin/dev`, and check its forwarded words,
+  exit codes and failure paths.
+- Test reading through `bin/dev` too: `--help`, an unknown option, an option
+  given twice, and passed-on words. Usage errors exit 2.
+- Run `bin/dev verify` before every commit.

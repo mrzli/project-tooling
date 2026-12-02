@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'bun:test';
+
+import type { DevInput } from '../src/bootstrap';
+import { runDev } from '../src/run-dev';
+
+// runDev with fake output, for the outcomes that run no command.
+async function run(words: readonly string[]) {
+  const written: string[] = [];
+  const outLines: string[] = [];
+  const errLines: string[] = [];
+  const input: DevInput = {
+    words,
+    width: 80,
+    projectFolder: '/p/project',
+    ownerFolder: '/p/mrzli-jslib',
+    workingFolder: '/p/project',
+    environment: {},
+    interactive: false,
+    restart: ['bun', 'dev.ts'],
+    output: {
+      write: (text) => {
+        written.push(text);
+      },
+      out: (line) => {
+        outLines.push(line);
+      },
+      err: (line) => {
+        errLines.push(line);
+      },
+    },
+  };
+  const code = await runDev(input);
+  return { code, written, outLines, errLines };
+}
+
+describe('run-dev', () => {
+  describe('runDev()', () => {
+    it('shows the full help as an error with exit code 2 for a bare bin/dev', async () => {
+      const actual = await run([]);
+      expect(actual.code).toBe(2);
+      expect(actual.outLines).toEqual([]);
+      expect(actual.errLines.join('\n')).toContain('Usage: bin/dev');
+      expect(actual.errLines.join('\n')).toContain('verify');
+    });
+
+    it('shows the help on the standard output with exit code 0 for --help', async () => {
+      const actual = await run(['--help']);
+      expect(actual.code).toBe(0);
+      expect(actual.outLines.join('\n')).toContain('Usage: bin/dev');
+    });
+
+    it('reports an unknown command with exit code 2', async () => {
+      const actual = await run(['nothing']);
+      expect(actual.code).toBe(2);
+      expect(actual.errLines).not.toEqual([]);
+    });
+
+    it('writes the completion as it is', async () => {
+      const actual = await run(['__complete', 've']);
+      expect(actual).toEqual({ code: 0, written: ['words\nverify\n'], outLines: [], errLines: [] });
+    });
+  });
+});

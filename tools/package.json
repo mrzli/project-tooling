@@ -1,0 +1,19 @@
+{
+  "name": "project-tooling-tooling",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "bun test --conditions=@mrzli-jslib/source",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@mrzli-jslib/cli": "link:.links/mrzli-jslib/cli"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.5",
+    "oxfmt": "0.80.0",
+    "oxlint": "1.95.0",
+    "oxlint-tsgolint": "7.0.2009",
+    "typescript": "7.0.2"
+  }
+}
