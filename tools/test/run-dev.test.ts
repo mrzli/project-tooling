@@ -22,7 +22,7 @@ async function run(words: readonly string[]) {
     restart: ['bun', 'dev.ts'],
     output: {
       writeOut: (chunk) => {
-        written.push(String(chunk));
+        written.push(typeof chunk === 'string' ? chunk : new TextDecoder().decode(chunk));
       },
       writeErr: () => {},
       out: (line) => {
