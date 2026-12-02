@@ -19,12 +19,17 @@ records the newest commit of this repository that changed `template/` in
 project's `bin/dev verify`. It commits nothing, and refuses a repository that
 has `bin/dev` or `tools/`, or uncommitted changes in the paths it writes.
 
-A project with its own Oxlint or oxfmt configuration at its root must leave
-`tools/` out of it, whether it is set up with `init` or moved onto the
-template by hand. The owned `tools/.oxlintrc.json` is type-aware, and an
+After `init`, commit the result on a branch, add the project's own commands,
+write its specifics in `tools/docs/conventions/project.md`, and make
+`bin/dev verify` the project's required check. When the project runs Oxlint
+or oxfmt from its root, also leave `tools/` out of those runs, and add that
+rule to the project's root `AGENTS.md`, where an agent changing the root's
+lint or format configuration reads it. Do the same for a project moved onto
+the template by hand. The owned `tools/.oxlintrc.json` is type-aware, and an
 Oxlint run from the root fails on a type-aware configuration nested in
-`tools/`. The tools' `bin/dev verify` lints and formats `tools/` itself, with
-the owned configurations.
+`tools/`. oxfmt leaves `tools/` out so that only the owned `.oxfmtrc.json`
+formats it. `bin/dev verify` lints and formats `tools/` with the owned
+configurations.
 
 Run `bin/dev sync [paths...] [--only <names>] [--check]` to bring the
 template's later changes into the projects that use it. It finds them through
