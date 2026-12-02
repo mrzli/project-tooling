@@ -67,7 +67,7 @@ function worldOf(world: World = {}) {
   const stdout: Readonly<Record<string, string>> = {
     'git rev-parse': '/repo/.git\n',
     'arc projects local': '/p/proj\n/p/plain\n/repo\n',
-    'git rev-parse HEAD': `${COMMIT}\n`,
+    'git log of the template': `${COMMIT}\n`,
     ...world.stdout,
   };
   const kinds: Readonly<Record<string, PathKind>> = {

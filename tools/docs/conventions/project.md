@@ -37,8 +37,8 @@ This repository's own rules for its tools, beside the general ones in
 
   Otherwise it copies the manifest's owned and starting files (keeping
   their permissions, so `bin/dev` stays executable), fills `{{name}}` with
-  the target's folder name, writes `tools/project-tooling.json` with this
-  repository's `HEAD`, and runs the target's `bin/dev verify`, whose
+  the target's folder name, writes `tools/project-tooling.json` with the
+  template commit (below), and runs the target's `bin/dev verify`, whose
   start-up installs from the lockfile first. It exits with verify's status
   and commits nothing.
 
@@ -64,10 +64,14 @@ This repository's own rules for its tools, beside the general ones in
     `.meta`'s `templates/library/docs/conventions/shared/` is, found in the
     owner folder, and sync fails with a message when it is missing. It never
     touches starting files.
-  - The marker is written with this repository's `HEAD` whenever it is
+  - The marker records the template commit: the newest commit of this
+    repository that changed `template/` (`git log -1 --format=%H --
+    template/`). Its template equals the one copied, because sync refuses,
+    as `init` does, when `template/` has uncommitted or ignored files. A
+    commit outside `template/`, such as a sync of this repository, does not
+    move it, so a sync settles. The marker is written whenever it is
     missing, invalid or records another commit, and the run's other changes
-    do not decide it. It refuses, as `init` does, when `template/` has
-    uncommitted or ignored files.
+    do not decide it.
   - Per changed project, in order: a clean working tree is required (else it
     fails for that project and writes nothing); `git switch -c
     sync-project-tooling-<short commit>` (not for this repository); write the
@@ -79,7 +83,7 @@ This repository's own rules for its tools, beside the general ones in
     projects, and makes sync exit 1.
   - `--check` writes and runs nothing but Git's reading steps, reports the
     differing projects, and exits 1 when any differs. A marker that is only
-    behind `HEAD` is no difference; a missing or invalid one is.
+    behind the template commit is no difference; a missing or invalid one is.
   - Choice taken: `.meta`'s `libs sync` neither branches, verifies nor
     commits, so the branch name, the clean-tree rule and what a failed
     verify leaves behind are this repository's own.
@@ -125,8 +129,8 @@ verify` after changing it.
 - `src/update-deps.ts`: the policy of `update-deps`: the pins, the changes, the
   lockfile's name.
 - `src/run-update-deps.ts`: the order of `update-deps`' steps.
-- `src/template-commit.ts`: the marker file and the commit it records, shared
-  by `init` and `sync`.
+- `src/template-commit.ts`: the marker file and the template commit it
+  records, shared by `init` and `sync`.
 - `src/merge.ts`: the merge of the owned `package.json` parts.
 - `src/manifest.ts`: reading `template/sync.json`.
 - `src/project-files.ts`: the files a new project gets from the template,

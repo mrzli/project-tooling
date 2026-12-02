@@ -90,13 +90,17 @@ describe('template-commit', () => {
       };
     }
 
-    it('is the HEAD commit when the template is clean', async () => {
-      const actual = await readTemplateCommit(
-        '/repo',
-        'sync',
-        effectsOf({ 'git rev-parse HEAD': `${COMMIT}\n` }),
-      );
+    it('is the newest commit that changed the template when it is clean', async () => {
+      const steps: string[] = [];
+      const effects = effectsOf({ 'git log of the template': `${COMMIT}\n` });
+      const actual = await readTemplateCommit('/repo', 'sync', {
+        runStepCaptured: (step) => {
+          steps.push(step.argv.join(' '));
+          return effects.runStepCaptured(step);
+        },
+      });
       expect(actual).toEqual({ kind: 'commit', commit: COMMIT });
+      expect(steps).toContain('git log -1 --format=%H -- template/');
     });
 
     it('refuses changes in the template, naming who copies it', async () => {
@@ -115,7 +119,7 @@ describe('template-commit', () => {
       ).toEqual({ kind: 'problem', message: 'git status of the template failed' });
       expect(await readTemplateCommit('/repo', 'sync', effectsOf({}))).toEqual({
         kind: 'problem',
-        message: 'git rev-parse HEAD printed no commit',
+        message: 'No commit of this repository changed template/',
       });
     });
   });

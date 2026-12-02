@@ -44,7 +44,7 @@ function worldOf(world: World = {}) {
   const files = world.files ?? TEMPLATE_FILES;
   const kinds = world.kinds ?? TARGET_KINDS;
   const stdout: Readonly<Record<string, string>> = {
-    'git rev-parse HEAD': `${COMMIT}\n`,
+    'git log of the template': `${COMMIT}\n`,
     ...world.stdout,
   };
   const effects: InitEffects = {
@@ -199,7 +199,7 @@ describe('run-init', () => {
     it('refuses when a captured step fails', async () => {
       const names = [
         'git status of the template',
-        'git rev-parse HEAD',
+        'git log of the template',
         'git status of the target',
       ];
       for (const name of names) {
@@ -209,8 +209,8 @@ describe('run-init', () => {
       }
     });
 
-    it('refuses when HEAD is not a commit hash', async () => {
-      const world = worldOf({ stdout: { 'git rev-parse HEAD': 'nonsense\n' } });
+    it("refuses when the template's newest commit is not a commit hash", async () => {
+      const world = worldOf({ stdout: { 'git log of the template': 'nonsense\n' } });
       expect(await runInit('/repo', '/work', 'my-app', world.effects)).toBe(1);
       expect(world.done).toEqual([]);
     });

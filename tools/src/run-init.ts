@@ -15,7 +15,7 @@ import {
 
 // bin/dev init <path>: sets up the template's tooling in an existing Git
 // repository. It copies the template's owned and starting files, fills in the
-// project's name, records this repository's commit in the marker file, then
+// project's name, records the template's newest commit in the marker file, then
 // runs the target's own bin/dev verify, which installs the packages from the
 // lockfile first. It commits nothing.
 

@@ -43,7 +43,7 @@ function worldOf(world: World) {
   const shown: string[] = [];
   const steps: string[] = [];
   const stdout: Readonly<Record<string, string>> = {
-    'git rev-parse HEAD': `${COMMIT}\n`,
+    'git log of the template': `${COMMIT}\n`,
     'arc projects local': '/p/proj\n',
     ...world.stdout,
   };

@@ -9,8 +9,8 @@ import { isRecord, TEMPLATE_FOLDER } from './manifest';
 // project.
 export const MARKER_PATH = 'tools/project-tooling.json';
 
-// The commit that `git rev-parse HEAD` printed, or undefined when it is not a
-// full commit hash.
+// The commit that a Git step printed, or undefined when it is not a full
+// commit hash.
 export function parseCommit(stdout: string): string | undefined {
   const commit = stdout.trim();
   return /^[0-9a-f]{40}$/.test(commit) ? commit : undefined;
@@ -97,9 +97,11 @@ export interface TemplateCommitProblem extends TemplateCommitBase {
 // The commit to record, or why there is none.
 export type TemplateCommit = TemplateCommitCommit | TemplateCommitProblem;
 
-// This repository's HEAD, after checking that the template has no uncommitted
-// or ignored files, which the commit would not describe. Where names what
-// copies the template, such as "init copies".
+// The newest commit of this repository that changed the template, after
+// checking that the template has no uncommitted or ignored files, so that the
+// commit's template equals the one that is copied. A commit that changes
+// nothing under the template, such as a sync of this repository, does not
+// move it. copier names what copies the template, such as "init".
 export async function readTemplateCommit(
   repositoryFolder: string,
   copier: string,
@@ -128,13 +130,16 @@ export async function readTemplateCommit(
   if (changes !== undefined) {
     return { kind: 'problem', message: changes };
   }
-  const head = await effects.runStepCaptured({
-    name: 'git rev-parse HEAD',
+  const log = await effects.runStepCaptured({
+    name: 'git log of the template',
     cwd: repositoryFolder,
-    argv: ['git', 'rev-parse', 'HEAD'],
+    argv: ['git', 'log', '-1', '--format=%H', '--', `${TEMPLATE_FOLDER}/`],
   });
-  const commit = head.problem === undefined ? parseCommit(head.stdout) : undefined;
+  const commit = log.problem === undefined ? parseCommit(log.stdout) : undefined;
   return commit === undefined
-    ? { kind: 'problem', message: head.problem ?? 'git rev-parse HEAD printed no commit' }
+    ? {
+        kind: 'problem',
+        message: log.problem ?? `No commit of this repository changed ${TEMPLATE_FOLDER}/`,
+      }
     : { kind: 'commit', commit };
 }
