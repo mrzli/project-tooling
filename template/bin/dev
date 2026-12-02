@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# archon-completion: __complete
+# Copied from mrzli/project-tooling by its sync. Edit it there.
+set -euo pipefail
+tools_dir="$(cd -P -- "$(dirname -- "${BASH_SOURCE[0]}")/../tools" && pwd)"
+# Bun would load a .env in the current folder into every command, removing
+# quotes and expanding variables. A command that needs one reads it itself.
+# The condition makes the linked @mrzli-jslib/* packages resolve to their
+# TypeScript source, so they need no build.
+exec bun --no-env-file --conditions=@mrzli-jslib/source "$tools_dir/src/dev.ts" "$@"

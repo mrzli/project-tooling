@@ -1,0 +1,179 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "ignorePatterns": ["node_modules/**"],
+  "plugins": ["eslint", "typescript", "oxc", "unicorn", "import", "promise", "jsdoc"],
+  "options": {
+    "typeAware": true,
+    "reportUnusedDisableDirectives": "error"
+  },
+  "categories": {
+    "correctness": "error",
+    "suspicious": "warn"
+  },
+  "rules": {
+    "curly": ["error", "all"],
+    "unicorn/no-null": "error",
+    "unicorn/switch-case-braces": "error",
+    "no-case-declarations": "error",
+    "import/no-default-export": "error",
+    "import/extensions": [
+      "error",
+      "never",
+      {
+        "ignorePackages": true
+      }
+    ],
+    "import/no-cycle": "error",
+    "id-length": [
+      "error",
+      {
+        "min": 2
+      }
+    ],
+    "no-restricted-properties": [
+      "error",
+      {
+        "object": "Math",
+        "property": "random",
+        "message": "Do not read Math.random directly. Effects come from the caller: see docs/conventions/shared/code-style.md."
+      },
+      {
+        "object": "Date",
+        "property": "now",
+        "message": "Do not read Date.now directly. Effects come from the caller: see docs/conventions/shared/code-style.md."
+      },
+      {
+        "object": "performance",
+        "property": "now",
+        "message": "Do not read performance.now directly. Effects come from the caller: see docs/conventions/shared/code-style.md."
+      },
+      {
+        "object": "crypto",
+        "property": "randomUUID",
+        "message": "Do not read crypto.randomUUID directly. Effects come from the caller: see docs/conventions/shared/code-style.md."
+      },
+      {
+        "object": "crypto",
+        "property": "getRandomValues",
+        "message": "Do not read crypto.getRandomValues directly. Effects come from the caller: see docs/conventions/shared/code-style.md."
+      },
+      {
+        "object": "process",
+        "property": "env",
+        "message": "Do not read process.env directly. Effects come from the caller: see docs/conventions/shared/code-style.md."
+      },
+      {
+        "object": "process",
+        "property": "argv",
+        "message": "Do not read process.argv directly. Effects come from the caller: see docs/conventions/shared/code-style.md."
+      },
+      {
+        "object": "process",
+        "property": "cwd",
+        "message": "Do not read process.cwd directly. Effects come from the caller: see docs/conventions/shared/code-style.md."
+      }
+    ],
+    "typescript/consistent-type-definitions": ["error", "interface"],
+    "typescript/consistent-type-exports": "error",
+    "typescript/strict-boolean-expressions": [
+      "error",
+      {
+        "allowString": false,
+        "allowNumber": false,
+        "allowNullableObject": false,
+        "allowNullableBoolean": false,
+        "allowNullableString": false,
+        "allowNullableNumber": false,
+        "allowNullableEnum": false,
+        "allowAny": false
+      }
+    ],
+    "typescript/switch-exhaustiveness-check": [
+      "error",
+      {
+        "requireDefaultForNonUnion": true
+      }
+    ],
+    "no-param-reassign": [
+      "error",
+      {
+        "props": true
+      }
+    ],
+    "unicorn/filename-case": [
+      "error",
+      {
+        "case": "kebabCase"
+      }
+    ],
+    "jsdoc/check-access": "error",
+    "jsdoc/check-property-names": "error",
+    "jsdoc/check-tag-names": [
+      "error",
+      {
+        "typed": true
+      }
+    ],
+    "jsdoc/empty-tags": "error",
+    "jsdoc/implements-on-classes": "error",
+    "jsdoc/no-blank-blocks": "error",
+    "jsdoc/no-defaults": "error",
+    "jsdoc/require-param": [
+      "error",
+      {
+        "checkDestructured": false
+      }
+    ],
+    "jsdoc/require-param-description": "error",
+    "jsdoc/require-param-name": "error",
+    "jsdoc/require-property": "error",
+    "jsdoc/require-property-description": "error",
+    "jsdoc/require-property-name": "error",
+    "jsdoc/require-returns": "error",
+    "jsdoc/require-returns-description": "error",
+    "jsdoc/require-throws-type": "error",
+    "jsdoc/require-throws-description": "error",
+    "jsdoc/require-yields": "error",
+    "jsdoc/require-yields-description": "error"
+  },
+  "overrides": [
+    {
+      "files": ["*.config.ts"],
+      "rules": {
+        "import/no-default-export": "off"
+      }
+    },
+    {
+      "files": ["src/**"],
+      "rules": {
+        "func-style": ["error", "declaration"],
+        "typescript/explicit-function-return-type": [
+          "error",
+          {
+            "allowHigherOrderFunctions": false,
+            "allowDirectConstAssertionInArrowFunctions": false
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/dev.ts"],
+      "rules": {
+        "no-restricted-properties": "off"
+      }
+    },
+    {
+      "files": ["src/commands.ts"],
+      "rules": {
+        "typescript/explicit-function-return-type": "off"
+      }
+    },
+    {
+      "files": ["test/**"],
+      "rules": {
+        "unicorn/consistent-function-scoping": "off",
+        "typescript/await-thenable": "off"
+      }
+    }
+  ]
+}
