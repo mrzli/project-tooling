@@ -29,11 +29,25 @@ export function signalName(signal: number): string {
   return found === undefined ? `signal ${signal}` : found[0];
 }
 
+// The number of a signal, given by its name or its number.
+function signalNumber(signal: NodeJS.Signals | number): number {
+  return typeof signal === 'number' ? signal : constants.signals[signal];
+}
+
+// The exit code of a process that a signal ended, from the signal's name or
+// number, as a shell gives it. It is also the code for a process that ends
+// itself after a stop signal.
+export function signalExitCode(signal: NodeJS.Signals | number): number {
+  return signalBase + signalNumber(signal);
+}
+
 // How a program ended with status, or ended by signal.
 export function programEnd(status: number, signal: EndSignal): ProgramEnd {
   if (signal !== null) {
-    const number = typeof signal === 'number' ? signal : constants.signals[signal];
-    return { status: signalBase + number, problem: `ended by ${signalName(number)}` };
+    return {
+      status: signalExitCode(signal),
+      problem: `ended by ${signalName(signalNumber(signal))}`,
+    };
   }
   return { status, problem: status === 0 ? undefined : `exit status ${status}` };
 }
