@@ -75,6 +75,11 @@ checks this.
   pure: it takes values and returns values, and receives its effects as
   functions.
 - Import modules without `.ts` extensions. Oxlint checks this.
+- When the project has its own Oxlint or oxfmt configuration at its root,
+  leave `tools/` out of it. The owned `.oxlintrc.json` is type-aware, and an
+  Oxlint run from the root fails on a type-aware configuration nested in
+  `tools/`. `bin/dev verify` lints and formats `tools/` with the owned
+  configurations.
 - Pin dependencies exactly. `bunfig.toml` adds exact versions and admits only
   versions at least three days old. Commit `bun.lock`.
 - Link a `@mrzli-jslib/*` library as
