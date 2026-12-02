@@ -53,7 +53,7 @@ describe('program-end', () => {
       expect(signalExitCode('SIGTERM')).toBe(143);
     });
 
-    it('gives 128 plus a signal given by its number', () => {
+    it('gives 128 plus the number of a signal given by its number', () => {
       expect(signalExitCode(9)).toBe(137);
     });
   });

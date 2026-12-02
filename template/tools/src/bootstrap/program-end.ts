@@ -44,10 +44,8 @@ export function signalExitCode(signal: NodeJS.Signals | number): number {
 // How a program ended with status, or ended by signal.
 export function programEnd(status: number, signal: EndSignal): ProgramEnd {
   if (signal !== null) {
-    return {
-      status: signalExitCode(signal),
-      problem: `ended by ${signalName(signalNumber(signal))}`,
-    };
+    const number = signalNumber(signal);
+    return { status: signalExitCode(number), problem: `ended by ${signalName(number)}` };
   }
   return { status, problem: status === 0 ? undefined : `exit status ${status}` };
 }
