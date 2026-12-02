@@ -19,7 +19,12 @@ out", from `.meta` (2026-12-02), from trading-lab's move (its commits
 - Footprint: `README.md`, `template/tools/AGENTS.md`, `tools/AGENTS.md`,
   `tools/project-tooling.json`.
 - Depends on: none.
-- Status: in progress.
+- Status: integrated.
+- Commits: e952d0e to 26da578 (7 commits).
+- Times: about 40 min from start to merge, mostly waiting; fork 0.8, 0.7 min;
+  reviews 0.7, 0.4 min.
+- Measurements: fork; Opus review 1 major (placement), 1 minor, 2 nits;
+  follow-up 1 minor (settled by backlog 23), 2 nits applied as suggested.
 
 ### 2. The clock, the parent channel and Ctrl+C in DevInput
 
@@ -50,4 +55,4 @@ from trading-lab (2026-12-02), whose `tools/src/run-dev.ts` and
 - Footprint: `template/tools/src/bootstrap/`, `template/tools/src/dev.ts`,
   `template/tools/AGENTS.md`, their tests and copies, the marker.
 - Depends on: 1 (the owned `AGENTS.md` and the marker).
-- Status: agreed.
+- Status: in progress.
