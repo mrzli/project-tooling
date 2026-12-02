@@ -10,7 +10,13 @@
     "tools/test/dev.test.ts",
     "tools/tsconfig.json"
   ],
-  "folders": ["tools/docs/conventions/shared", "tools/src/bootstrap", "tools/test/bootstrap"],
+  "folders": [
+    "tools/docs/conventions/shared",
+    "tools/src/bootstrap",
+    "tools/src/logged-runs",
+    "tools/test/bootstrap",
+    "tools/test/logged-runs"
+  ],
   "package": {
     "path": "tools/package.json",
     "fields": ["private", "type"],
