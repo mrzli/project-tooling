@@ -12,7 +12,7 @@ and `../bin/dev`: those that `project-tooling`'s `template/sync.json` lists
 as owned files and folders, and the `package.json` fields and entries it
 names. They include
 this file, `../bin/dev`, the configuration files, `src/dev.ts`,
-`src/bootstrap/` and `docs/conventions/shared/`. A sync from
+`src/bootstrap/`, `src/logged-runs/` and `docs/conventions/shared/`. A sync from
 `project-tooling` overwrites them. Do not edit them here. Change them in
 `project-tooling` and sync.
 
@@ -62,6 +62,16 @@ checks this.
   bytes. Archon's completion runs `bin/dev __complete <words>`, discards
   standard error, and completes nothing on a nonzero exit.
 - Never declare a command named `__complete`.
+- A command whose full output goes to a log is a logged command. List its
+  name in `loggedCommands` in `src/commands.ts`, written as const. `run-dev.ts`
+  then runs it in a child process (`src/logged-runs/`), with its output in
+  `.scratch/temp/logs/<command>/`, the newest 20 kept, and the terminal shows
+  only what the command reports and the log's path. A logged command prints
+  its messages for the terminal through `reporter` from `logged-runs`, not
+  through `console`, so that they reach the terminal in a logged run. Build
+  the program with `withLoggedRuns(program, loggedCommands, { full: true })`
+  to give each logged command a `--full` flag, which shows the whole output
+  on the terminal too, and `run-dev.ts` passes its value on.
 
 ## Rules
 

@@ -1,8 +1,9 @@
 import { read, type Values } from '@mrzli-jslib/cli';
 
 import { type DevInput, type DevOutput, ensureNever } from './bootstrap';
-import { devProgram } from './commands';
+import { devProgram, loggedCommands } from './commands';
 import { runStep } from './effects';
+import { isLoggedRun, reporter, runLogged } from './logged-runs';
 import { runSteps, type StepEffects, verifySteps } from './verify';
 
 // bin/dev's words, read by the declaration in commands.ts, and each command
@@ -11,6 +12,9 @@ import { runSteps, type StepEffects, verifySteps } from './verify';
 
 // The values of the command given.
 type Given = Values<typeof devProgram>['subcommand'];
+
+// The names of the logged commands, as text.
+const logged: readonly string[] = loggedCommands;
 
 // What the commands use of the outside world.
 type DevEffects = DevOutput & StepEffects;
@@ -38,7 +42,7 @@ export async function runDev(input: DevInput): Promise<number> {
       return result.exitCode;
     }
     case 'parsed': {
-      return runCommand(result.values.subcommand, input, effects);
+      return runParsed(result.values.subcommand, input, effects);
     }
     default: {
       return ensureNever(result);
@@ -46,10 +50,23 @@ export async function runDev(input: DevInput): Promise<number> {
   }
 }
 
+// Runs a logged command, outside a logged run, as one, and any other command
+// itself.
+function runParsed(given: Given, input: DevInput, effects: DevEffects): Promise<number> {
+  if (logged.includes(given.name) && !isLoggedRun(input.environment)) {
+    const full = 'full' in given.options && given.options.full === true;
+    return runLogged({ command: given.name, full }, input);
+  }
+  return runCommand(given, input, effects);
+}
+
 function runCommand(given: Given, input: DevInput, effects: DevEffects): Promise<number> {
   switch (given.name) {
     case 'verify': {
-      return runSteps(verifySteps(input.projectFolder, input.bun), effects);
+      // A command's messages go through the reporter, which sends them to the
+      // parent bin/dev in a logged run.
+      const { out, err } = reporter(effects, input.sendToParent);
+      return runSteps(verifySteps(input.projectFolder, input.bun), { ...effects, out, err });
     }
     default: {
       return ensureNever(given.name);
