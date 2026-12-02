@@ -27,8 +27,12 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await chmod(closed, 0o755);
-  await rm(folder, { recursive: true, force: true });
+  if (closed !== '') {
+    await chmod(closed, 0o755);
+  }
+  if (folder !== '') {
+    await rm(folder, { recursive: true, force: true });
+  }
 });
 
 function stepOf(argv: Step['argv'], cwd = folder): Step {
@@ -79,8 +83,15 @@ describe('effects', () => {
     it('ends a path that cannot be read for another reason with status 1', async () => {
       const tooLong = join(folder, 'x'.repeat(5000));
       expect(await statusOf(stepOf([tooLong]), {})).toMatchObject({ status: 1 });
-      expect(await statusOf(stepOf([join(closed, 'inside')]), {})).toMatchObject({ status: 1 });
     });
+
+    // Root ignores the folder's mode, so the path can be read there.
+    it.skipIf(process.getuid?.() === 0)(
+      'ends a path in a folder that cannot be read with status 1',
+      async () => {
+        expect(await statusOf(stepOf([join(closed, 'inside')]), {})).toMatchObject({ status: 1 });
+      },
+    );
   });
 
   describe('runInherited()', () => {

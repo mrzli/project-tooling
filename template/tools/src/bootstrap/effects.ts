@@ -62,9 +62,8 @@ export interface Stdio<
 
 // Starts the step's program in environment, with stdio. A program that is not
 // found, or not executable where it is looked up, ends with the shell's status
-// 127. It is looked for first, as Bun
-// documents for Bun.spawn, because Bun does not document the error that
-// Bun.spawn throws for one.
+// 127. It is looked for first, as Bun documents for Bun.spawn, because Bun
+// does not document the error that Bun.spawn throws for one.
 export async function startProgram<
   const In extends Bun.Spawn.Writable,
   const Out extends Bun.Spawn.Readable,
