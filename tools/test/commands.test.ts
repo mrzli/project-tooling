@@ -39,7 +39,7 @@ describe('commands', () => {
     it('completes the commands on an empty word', async () => {
       expect(await read(devProgram, ['__complete', ''])).toEqual({
         outcome: 'completion',
-        text: 'words\nverify\ninit\n',
+        text: 'words\nverify\ninit\nsync\nupdate-deps\n',
       });
     });
   });

@@ -1,4 +1,15 @@
-import { chmod, mkdir, readdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  stat,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 
 import {
@@ -86,9 +97,27 @@ export async function writeFileWithMode(
   await chmod(path, mode);
 }
 
+// Removes a file, if it is there.
+export async function removeFile(path: string): Promise<void> {
+  await rm(path, { force: true });
+}
+
 // Removes a folder with its contents, if it is there.
 export async function removeFolder(path: string): Promise<void> {
   await rm(path, { recursive: true, force: true });
+}
+
+// Makes a new, empty folder in the system's temporary folder, calls use with
+// its path, and removes the folder afterward, also when use throws.
+export async function withScratchFolder<Result>(
+  use: (folder: string) => Promise<Result>,
+): Promise<Result> {
+  const folder = await mkdtemp(join(tmpdir(), 'project-tooling-'));
+  try {
+    return await use(folder);
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
 }
 
 // Makes the path a symbolic link to the target, with the folders it needs.

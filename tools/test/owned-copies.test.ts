@@ -1,13 +1,7 @@
 import { describe, expect, it } from 'bun:test';
-import { join } from 'node:path';
 
 import type { Manifest } from '../src/manifest';
-import {
-  checkOwnedCopies,
-  copyProblem,
-  manifestCoverage,
-  packageDifferences,
-} from '../src/owned-copies';
+import { manifestCoverage, planOwnedCopies } from '../src/owned-copies';
 
 const manifest: Manifest = {
   files: ['bin/dev'],
@@ -15,18 +9,30 @@ const manifest: Manifest = {
   package: { path: 'tools/package.json', fields: ['type'], objects: ['devDependencies'] },
   starting: ['tools/package.json'],
 };
-const owned = manifest.package;
 const templateFiles = ['bin/dev', 'sync.json', 'tools/package.json', 'tools/src/bootstrap/a.ts'];
+
 // The UTF-8 bytes of a text.
 function bytesOf(text: string): Uint8Array {
   return new TextEncoder().encode(text);
 }
 
-const packageText = JSON.stringify({
-  name: 'x',
-  type: 'module',
-  devDependencies: { oxlint: '1.0.0' },
-});
+const templatePackage = JSON.stringify({ type: 'module', devDependencies: { oxlint: '2.0.0' } });
+const owned = new Map([
+  ['bin/dev', { bytes: bytesOf('dev'), mode: 0o755 }],
+  ['tools/src/bootstrap/a.ts', { bytes: bytesOf('a'), mode: 0o644 }],
+]);
+const equalFiles = new Map([
+  ['bin/dev', bytesOf('dev')],
+  ['tools/src/bootstrap/a.ts', bytesOf('a')],
+]);
+const input = {
+  manifest,
+  owned,
+  templatePackage,
+  projectFiles: equalFiles,
+  projectPackage: templatePackage,
+  packageMode: 0o644,
+};
 
 describe('owned-copies', () => {
   describe('manifestCoverage()', () => {
@@ -44,144 +50,90 @@ describe('owned-copies', () => {
       ]);
     });
 
-    it('reports a package.json that is not a starting file', () => {
-      const actual = manifestCoverage(templateFiles, { ...manifest, starting: [] });
-      expect(actual).toEqual([
-        'template/tools/package.json is not in sync.json',
-        'sync.json: package.path tools/package.json is not a starting file',
-      ]);
-    });
-  });
-
-  describe('copyProblem()', () => {
-    it('finds nothing for equal bytes, also when they are not UTF-8', () => {
-      expect(copyProblem('bin/dev', bytesOf('a'), bytesOf('a'))).toBeUndefined();
-      expect(
-        copyProblem('bin/dev', new Uint8Array([0xff, 0xfe]), new Uint8Array([0xff, 0xfe])),
-      ).toBeUndefined();
-    });
-
-    it('tells apart bytes that decode to the same text', () => {
-      expect(copyProblem('bin/dev', new Uint8Array([0xff]), new Uint8Array([0xfe]))).toBe(
-        'bin/dev differs from template/bin/dev',
-      );
-    });
-
-    it('reports a different, a missing and an unknown copy', () => {
-      expect(copyProblem('bin/dev', bytesOf('a'), bytesOf('b'))).toBe(
-        'bin/dev differs from template/bin/dev',
-      );
-      expect(copyProblem('bin/dev', bytesOf('a'), undefined)).toBe(
-        'bin/dev is missing; copy it from template/bin/dev',
-      );
-      expect(copyProblem('bin/dev', undefined, bytesOf('a'))).toBe(
-        'bin/dev is owned, but template/bin/dev is missing',
-      );
-    });
-  });
-
-  describe('packageDifferences()', () => {
-    it("ignores the project's own fields and extra entries", () => {
-      const project = JSON.stringify({
-        name: 'project-tooling',
-        type: 'module',
-        dependencies: { cli: 'link:x' },
-        devDependencies: { oxlint: '1.0.0', extra: '2.0.0' },
+    it('reports a package path that is not a starting file', () => {
+      const actual = manifestCoverage(templateFiles, {
+        ...manifest,
+        package: { ...manifest.package, path: 'tools/other.json' },
       });
-      expect(packageDifferences(packageText, project, owned)).toEqual([]);
-    });
-
-    it('reports an owned field and an owned entry that differ or are missing', () => {
-      const project = JSON.stringify({ type: 'commonjs' });
-      expect(packageDifferences(packageText, project, owned)).toEqual([
-        "tools/package.json: type differs from the template's",
-        "tools/package.json: devDependencies.oxlint differs from the template's",
-      ]);
-    });
-
-    it('reports a package.json that is missing or no JSON object', () => {
-      expect(packageDifferences(undefined, packageText, owned)).toEqual([
-        'template/tools/package.json is missing or not a JSON object',
-      ]);
-      expect(packageDifferences(packageText, '[]', owned)).toEqual([
-        'tools/package.json is missing or not a JSON object',
-      ]);
+      expect(actual).toEqual(['sync.json: package.path tools/other.json is not a starting file']);
     });
   });
 
-  describe('checkOwnedCopies()', () => {
-    const repository = '/repo';
-
-    // Fake files: the template's under template/, and the project's.
-    function effectsOf(files: Readonly<Record<string, string>>) {
-      return {
-        readText: (path: string) => Promise.resolve(files[path]),
-        readBytes: (path: string) => {
-          const content = files[path];
-          return Promise.resolve(content === undefined ? undefined : bytesOf(content));
-        },
-        listFiles: (folder: string) =>
-          Promise.resolve(
-            Object.keys(files)
-              .filter((path) => path.startsWith(`${folder}/`))
-              .map((path) => path.slice(folder.length + 1))
-              .toSorted(),
-          ),
-      };
-    }
-
-    const template = {
-      [join(repository, 'template/sync.json')]: '{}',
-      [join(repository, 'template/bin/dev')]: 'dev',
-      [join(repository, 'template/tools/package.json')]: packageText,
-      [join(repository, 'template/tools/src/bootstrap/a.ts')]: 'a',
-    };
-
-    it('finds nothing when the owned copies equal the template', async () => {
-      const files = {
-        ...template,
-        [join(repository, 'bin/dev')]: 'dev',
-        [join(repository, 'tools/package.json')]: packageText,
-        [join(repository, 'tools/src/bootstrap/a.ts')]: 'a',
-      };
-      expect(await checkOwnedCopies(repository, manifest, effectsOf(files))).toEqual([]);
+  describe('planOwnedCopies()', () => {
+    it('plans nothing when the copies are equal', () => {
+      expect(planOwnedCopies(input)).toEqual({
+        kind: 'plan',
+        plan: { changes: [], writes: [], removals: [], packageChanged: false },
+      });
     });
 
-    it('compares the owned files as bytes, not as decoded text', async () => {
-      const files = {
-        ...template,
-        [join(repository, 'bin/dev')]: 'dev',
-        [join(repository, 'tools/package.json')]: packageText,
-        [join(repository, 'tools/src/bootstrap/a.ts')]: 'a',
-      };
-      const bytes: Readonly<Record<string, Uint8Array>> = {
-        [join(repository, 'template/bin/dev')]: new Uint8Array([0xff]),
-        [join(repository, 'bin/dev')]: new Uint8Array([0xfe]),
-      };
-      const effects = {
-        ...effectsOf(files),
-        readBytes: (path: string) =>
-          Promise.resolve(bytes[path] ?? (path in files ? bytesOf(files[path] ?? '') : undefined)),
-      };
-      expect(await checkOwnedCopies(repository, manifest, effects)).toEqual([
-        'bin/dev differs from template/bin/dev',
+    it('adds a missing file and updates a different one, with the template mode', () => {
+      const actual = planOwnedCopies({
+        ...input,
+        projectFiles: new Map([['tools/src/bootstrap/a.ts', bytesOf('changed')]]),
+      });
+      expect(actual.kind === 'plan' ? actual.plan.changes : []).toEqual([
+        { kind: 'add', path: 'bin/dev', parts: [] },
+        { kind: 'update', path: 'tools/src/bootstrap/a.ts', parts: [] },
+      ]);
+      expect(actual.kind === 'plan' ? actual.plan.writes.map(({ mode }) => mode) : []).toEqual([
+        0o755, 0o644,
       ]);
     });
 
-    it('reports changed, missing and extra files and a changed package part', async () => {
-      const files = {
-        ...template,
-        [join(repository, 'bin/dev')]: 'changed',
-        [join(repository, 'tools/package.json')]: JSON.stringify({ type: 'commonjs' }),
-        [join(repository, 'tools/src/bootstrap/extra.ts')]: 'extra',
-      };
-      expect(await checkOwnedCopies(repository, manifest, effectsOf(files))).toEqual([
-        'bin/dev differs from template/bin/dev',
-        'tools/src/bootstrap/a.ts is missing; copy it from template/tools/src/bootstrap/a.ts',
-        'tools/src/bootstrap/extra.ts is owned, but template/tools/src/bootstrap/extra.ts is missing',
-        "tools/package.json: type differs from the template's",
-        "tools/package.json: devDependencies.oxlint differs from the template's",
+    it('removes a file of an owned folder that the template lacks', () => {
+      const actual = planOwnedCopies({
+        ...input,
+        projectFiles: new Map([...equalFiles, ['tools/src/bootstrap/old.ts', bytesOf('o')]]),
+      });
+      expect(actual.kind === 'plan' ? actual.plan.removals : []).toEqual([
+        'tools/src/bootstrap/old.ts',
       ]);
+    });
+
+    it('compares as bytes, so a changed line ending differs', () => {
+      const actual = planOwnedCopies({
+        ...input,
+        projectFiles: new Map([...equalFiles, ['bin/dev', bytesOf('dev\r')]]),
+      });
+      expect(actual.kind === 'plan' ? actual.plan.changes : []).toEqual([
+        { kind: 'update', path: 'bin/dev', parts: [] },
+      ]);
+    });
+
+    it('merges the package.json, keeping what is the project own', () => {
+      const actual = planOwnedCopies({
+        ...input,
+        projectPackage: JSON.stringify({
+          name: 'mine',
+          devDependencies: { oxlint: '1.0.0', own: '1' },
+        }),
+      });
+      expect(actual.kind).toBe('plan');
+      if (actual.kind !== 'plan') {
+        return;
+      }
+      expect(actual.plan.packageChanged).toBe(true);
+      expect(actual.plan.changes).toEqual([
+        { kind: 'update', path: 'tools/package.json', parts: ['type', 'devDependencies.oxlint'] },
+      ]);
+      const [write] = actual.plan.writes;
+      expect(JSON.parse(new TextDecoder().decode(write?.bytes))).toEqual({
+        name: 'mine',
+        type: 'module',
+        devDependencies: { oxlint: '2.0.0', own: '1' },
+      });
+    });
+
+    it('reports a missing or invalid project package.json', () => {
+      expect(planOwnedCopies({ ...input, projectPackage: undefined })).toEqual({
+        kind: 'problems',
+        problems: ['tools/package.json is missing'],
+      });
+      expect(planOwnedCopies({ ...input, projectPackage: '[' })).toEqual({
+        kind: 'problems',
+        problems: ['package.json is not valid JSON.'],
+      });
     });
   });
 });

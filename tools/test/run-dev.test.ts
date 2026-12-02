@@ -57,6 +57,15 @@ describe('run-dev', () => {
       expect(actual.errLines).not.toEqual([]);
     });
 
+    it('reports an empty project name in --only with the usage and exit code 2', async () => {
+      for (const command of ['sync', 'update-deps']) {
+        const actual = await run([command, '--only', 'a,']);
+        expect(actual.code).toBe(2);
+        expect(actual.errLines.join('\n')).toContain('--only needs comma-separated project names.');
+        expect(actual.errLines.join('\n')).toContain(`Usage: bin/dev ${command}`);
+      }
+    });
+
     it('writes the completion as it is', async () => {
       const actual = await run(['__complete', 've']);
       expect(actual).toEqual({

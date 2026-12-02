@@ -9,7 +9,7 @@ const verify = {
   name: 'verify',
   summary: 'Run all the required checks',
   description:
-    "Run, in order, the check that this repository's copies of the template's owned files, folders and package.json parts equal the template's, git diff --check on the worktree and the index, the format check, lint, the type check, the tests, and the template's own verify in a new project copied from the template under .scratch/temp/template-check/. Stops at the first that fails, and exits with its status.",
+    "Run, in order, sync --check on this repository, which checks that its copies of the template's owned files, folders and package.json parts equal the template's, git diff --check on the worktree and the index, the format check, lint, the type check, the tests, and the template's own verify in a new project copied from the template under .scratch/temp/template-check/. Stops at the first that fails, and exits with its status.",
   options: {},
   arguments: { kind: 'positionals', positionals: [] },
 } as const satisfies Command;
@@ -34,6 +34,63 @@ const init = {
   },
 } as const satisfies Command;
 
+const onlyOption = {
+  long: 'only',
+  description:
+    'Comma-separated project folder names, such as trading-app,trading-lab, instead of all of them.',
+  value: { kind: 'text' },
+  placeholder: 'names',
+  required: false,
+} as const;
+
+export const sync = {
+  name: 'sync',
+  summary: 'Sync what the template owns into each project',
+  description:
+    "Make each project's files that the template owns equal to the template's, as template/sync.json says: the owned files and folders, such as the configuration, tools/AGENTS.md, src/dev.ts and src/bootstrap/, and the owned fields and entries of tools/package.json. The project keeps its own name, dependencies and other scripts and dev dependencies, and its starting files, which sync never touches. tools/docs/conventions/shared/ comes from .meta's library template in the owner folder, so sync fails with a message when .meta is missing. It removes the files of an owned folder that the template lacks.\n\n" +
+    'Projects are the local repositories that arc projects local lists and that have the marker file tools/project-tooling.json: all of them, or those that --only names. Folders given as arguments are synced instead, with or without a marker, so that a project moved onto the template by hand gets its first one. This repository is a project too, and is synced on its current branch.\n\n' +
+    "Each changed project gets a new branch sync-project-tooling-<commit>, with the files written, its lockfile updated by bun install when package.json changed, the marker file recording this repository's HEAD, its bin/dev verify, and a commit. A project with uncommitted changes is not touched. When its verify fails, the files stay uncommitted on the new branch. Refuses, and writes nothing, when this repository has uncommitted or ignored files under template/. A failing project does not stop the others, and makes sync exit 1.",
+  options: {
+    only: onlyOption,
+    check: {
+      long: 'check',
+      description:
+        'Write and run nothing, list the projects that differ, and exit 1 when any does. A marker file behind this repository is not a difference.',
+    },
+  },
+  arguments: {
+    kind: 'positionals',
+    positionals: [
+      {
+        name: 'path',
+        description: 'A project folder, instead of the projects that arc finds.',
+        value: { kind: 'path' },
+        required: false,
+        repeating: true,
+      },
+    ],
+  },
+} as const satisfies Command;
+
+export const updateDeps = {
+  name: 'update-deps',
+  summary: "Update the template's pins and sync the projects",
+  description:
+    "Move the template's pinned dev dependencies to the newest versions that the template's bunfig.toml allows: exact pins and its minimum release age. Updates template/tools/package.json, regenerates template/tools/bun.lock with Bun, and commits both on the current branch. Then syncs the projects, this repository included, as sync does, which takes the new pins into each project with its bun install, its verify, and its own branch and commit. A project's own dependencies stay as they are.\n\n" +
+    'Refuses, and changes nothing, when this repository has uncommitted or ignored files under template/. A failing project, including a failed verify, is reported at the end without stopping the rest, and makes it exit 1.',
+  options: {
+    only: {
+      ...onlyOption,
+      description: `${onlyOption.description} It limits the projects that are synced, not the template.`,
+    },
+    check: {
+      long: 'check',
+      description: 'Change nothing, list the newer versions, and exit 1 when any exists.',
+    },
+  },
+  arguments: { kind: 'positionals', positionals: [] },
+} as const satisfies Command;
+
 export const devProgram = {
   name: 'bin/dev',
   summary: "The project's commands",
@@ -44,7 +101,7 @@ export const devProgram = {
     kind: 'subcommands',
     placeholder: 'command',
     heading: 'Commands',
-    commands: [verify, init],
+    commands: [verify, init, sync, updateDeps],
   },
 } as const satisfies Command;
 

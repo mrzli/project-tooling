@@ -1,9 +1,16 @@
 import { describe, expect, it } from 'bun:test';
 
 import type { ProgramEnd, Step } from '../src/bootstrap';
+import type { SyncPlaces } from '../src/run-sync';
 import { runVerify, type VerifyEffects } from '../src/run-verify';
+import { markerText } from '../src/template-commit';
 
-const repository = '/repo';
+const places: SyncPlaces = {
+  repositoryFolder: '/repo',
+  ownerFolder: '/owner',
+  workingFolder: '/repo',
+  bun: '/runtime/bun',
+};
 
 // Fake effects with the given files, where every program succeeds unless ends
 // says otherwise by its step's name.
@@ -34,14 +41,19 @@ function effectsOf(
       );
     },
     writeFile: () => Promise.resolve(),
+    writeText: () => Promise.resolve(),
+    removeFile: () => Promise.resolve(),
     removeFolder: () => Promise.resolve(),
     makeLink: () => Promise.resolve(),
+    pathKind: (path) =>
+      Promise.resolve(path === '/repo' || path === '/repo/.git' ? 'folder' : 'missing'),
     listFiles: (folder) =>
       Promise.resolve(
         Object.keys(files)
           .filter((path) => path.startsWith(`${folder}/`))
           .map((path) => path.slice(folder.length + 1)),
       ),
+    runStepCaptured: () => Promise.resolve({ problem: undefined, stdout: '/repo/.git\n' }),
     runStep: (step: Step) => {
       ran.push(step.name);
       return Promise.resolve(ends[step.name] ?? { status: 0, problem: undefined });
@@ -52,7 +64,7 @@ function effectsOf(
 
 const manifest = JSON.stringify({
   files: ['bin/dev'],
-  folders: [],
+  folders: ['tools/docs/conventions/shared'],
   package: { path: 'tools/package.json', fields: ['type'], objects: [] },
   starting: ['tools/package.json'],
 });
@@ -61,15 +73,19 @@ const equal = {
   '/repo/template/sync.json': manifest,
   '/repo/template/bin/dev': 'dev',
   '/repo/template/tools/package.json': packageText,
+  '/repo/template/tools/docs/conventions/shared/a.md': 'a',
+  '/owner/.meta/templates/library/docs/conventions/shared/a.md': 'a',
   '/repo/bin/dev': 'dev',
   '/repo/tools/package.json': packageText,
+  '/repo/tools/docs/conventions/shared/a.md': 'a',
+  '/repo/tools/project-tooling.json': markerText('0123456789abcdef0123456789abcdef01234567'),
 };
 
 describe('run-verify', () => {
   describe('runVerify()', () => {
-    it('checks the owned copies, runs the steps, then the template in a copy', async () => {
+    it('checks this repository as a project, runs the steps, then the template in a copy', async () => {
       const world = effectsOf(equal);
-      expect(await runVerify(repository, '/owner', '/runtime/bun', world.effects)).toBe(0);
+      expect(await runVerify(places, world.effects)).toBe(0);
       expect(world.ran).toEqual([
         'git diff --check',
         'git diff --cached --check',
@@ -81,7 +97,7 @@ describe('run-verify', () => {
         "the template's verify",
       ]);
       expect(world.shown.filter((line) => line.startsWith('out: =='))).toEqual([
-        'out: == owned copies',
+        'out: == sync --check',
         'out: == git diff --check',
         'out: == git diff --cached --check',
         'out: == format check',
@@ -94,32 +110,27 @@ describe('run-verify', () => {
 
     it('stops before the steps when an owned copy differs', async () => {
       const world = effectsOf({ ...equal, '/repo/bin/dev': 'changed' });
-      expect(await runVerify(repository, '/owner', '/runtime/bun', world.effects)).toBe(1);
+      expect(await runVerify(places, world.effects)).toBe(1);
       expect(world.ran).toEqual([]);
       expect(world.shown.slice(1)).toEqual([
-        'err: bin/dev differs from template/bin/dev',
-        'err: owned copies failed',
+        'out: == repo',
+        'out:   differs bin/dev',
+        'out: 1 of 1 project differs from the template.',
+        'err: sync --check failed',
       ]);
-    });
-
-    it('stops when the manifest cannot be read', async () => {
-      const world = effectsOf({ ...equal, '/repo/template/sync.json': '[' });
-      expect(await runVerify(repository, '/owner', '/runtime/bun', world.effects)).toBe(1);
-      expect(world.shown.at(-1)).toBe(
-        'err: owned copies failed: template/sync.json is not valid JSON',
-      );
     });
 
     it('stops when the manifest is missing', async () => {
       const { ['/repo/template/sync.json']: _manifest, ...withoutManifest } = equal;
       const world = effectsOf(withoutManifest);
-      expect(await runVerify(repository, '/owner', '/runtime/bun', world.effects)).toBe(1);
-      expect(world.shown.at(-1)).toBe('err: owned copies failed: template/sync.json is missing');
+      expect(await runVerify(places, world.effects)).toBe(1);
+      expect(world.shown).toContain('err: template/sync.json is missing');
+      expect(world.ran).toEqual([]);
     });
 
     it('stops before the template copy when a step fails, with its status', async () => {
       const world = effectsOf(equal, { lint: { status: 5, problem: 'exit status 5' } });
-      expect(await runVerify(repository, '/owner', '/runtime/bun', world.effects)).toBe(5);
+      expect(await runVerify(places, world.effects)).toBe(5);
       expect(world.ran.at(-1)).toBe('lint');
     });
   });

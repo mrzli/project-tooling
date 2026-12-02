@@ -1,7 +1,7 @@
-import { read, type Values } from '@mrzli-jslib/cli';
+import { read, usageError, type Values } from '@mrzli-jslib/cli';
 
 import { type DevInput, ensureNever, runStepCaptured } from './bootstrap';
-import { devProgram } from './commands';
+import { devProgram, sync, updateDeps } from './commands';
 import {
   listFiles,
   makeLink,
@@ -9,13 +9,18 @@ import {
   readBytes,
   readTemplateFile,
   readText,
+  removeFile,
   removeFolder,
   runStep,
+  withScratchFolder,
   writeFileWithMode,
   writeText,
 } from './effects';
 import { runInit, type InitEffects } from './run-init';
+import { runSync, type SyncEffects, type SyncPlaces } from './run-sync';
+import { runUpdateDeps, type UpdateDepsEffects } from './run-update-deps';
 import { runVerify, type VerifyEffects } from './run-verify';
+import { onlyNames } from './sync';
 
 // bin/dev's words, read by the declaration in commands.ts, and each command
 // mapped to the code that runs it. src/dev.ts calls runDev after the install
@@ -25,7 +30,10 @@ import { runVerify, type VerifyEffects } from './run-verify';
 type Given = Values<typeof devProgram>['subcommand'];
 
 // What the commands use of the outside world.
-type DevEffects = VerifyEffects & InitEffects & { readonly write: (text: string) => void };
+type DevEffects = VerifyEffects &
+  InitEffects &
+  SyncEffects &
+  UpdateDepsEffects & { readonly write: (text: string) => void };
 
 // Reads the words and runs the command they name, or answers the completion,
 // shows the help or reports a usage error (exit code 2). Returns the exit
@@ -39,7 +47,9 @@ export async function runDev(input: DevInput): Promise<number> {
     writeText,
     readTemplateFile,
     writeFile: writeFileWithMode,
+    removeFile,
     removeFolder,
+    withScratchFolder,
     makeLink,
     listFiles,
     pathKind,
@@ -71,13 +81,57 @@ export async function runDev(input: DevInput): Promise<number> {
 function runCommand(given: Given, input: DevInput, effects: DevEffects): Promise<number> {
   switch (given.name) {
     case 'verify': {
-      return runVerify(input.projectFolder, input.ownerFolder, input.bun, effects);
+      return runVerify(placesOf(input), effects);
     }
     case 'init': {
       return runInit(input.projectFolder, input.workingFolder, given.positionals.path, effects);
+    }
+    case 'sync': {
+      const only = onlyNames(given.options.only);
+      if (only.kind === 'problem') {
+        return Promise.resolve(reportUsage(input, effects, sync, only.message));
+      }
+      return runSync(
+        placesOf(input),
+        { paths: given.positionals.path, only: only.names, check: given.options.check },
+        effects,
+      );
+    }
+    case 'update-deps': {
+      const only = onlyNames(given.options.only);
+      if (only.kind === 'problem') {
+        return Promise.resolve(reportUsage(input, effects, updateDeps, only.message));
+      }
+      return runUpdateDeps(
+        placesOf(input),
+        { only: only.names, check: given.options.check },
+        effects,
+      );
     }
     default: {
       return ensureNever(given);
     }
   }
+}
+
+function placesOf(input: DevInput): SyncPlaces {
+  return {
+    repositoryFolder: input.projectFolder,
+    ownerFolder: input.ownerFolder,
+    workingFolder: input.workingFolder,
+    bun: input.bun,
+  };
+}
+
+// Reports a problem with the words of a command, with its usage, and returns
+// the exit code.
+function reportUsage(
+  input: DevInput,
+  effects: DevEffects,
+  command: typeof sync | typeof updateDeps,
+  problem: string,
+): number {
+  const error = usageError(command, [devProgram.name], problem, input.width);
+  effects.err(error.message);
+  return error.exitCode;
 }

@@ -23,8 +23,9 @@ do not: their tooling lives in `~/projects/personal/mrzli-jslib/.meta`.
 
 ## Rules
 
-- Change an owned file in `template/` first, then copy it to this
-  repository's own `bin/dev` or `tools/`. Never change only the copy.
+- Change an owned file in `template/` first, commit it, then copy it to this
+  repository's own `bin/dev` or `tools/` with `bin/dev sync` (or copy it by
+  hand and check with `bin/dev sync --check`). Never change only the copy.
 - A file added to `template/` goes into `template/sync.json` in the same
   change.
 - `template/tools/docs/conventions/shared/` is a copy of `.meta`'s
@@ -34,6 +35,6 @@ do not: their tooling lives in `~/projects/personal/mrzli-jslib/.meta`.
 
 ## Checks
 
-- `bin/dev verify` for every change. It also checks that the owned copies
-  equal the template, and runs the template's own verify in a new project
+- `bin/dev verify` for every change. It also runs `sync --check` on this
+  repository, which checks that the owned copies equal the template, and runs the template's own verify in a new project
   copied from it under `.scratch/temp/template-check/`.
