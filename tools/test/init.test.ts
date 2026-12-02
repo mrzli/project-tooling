@@ -1,15 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 
-import {
-  changesProblem,
-  markerText,
-  parseCommit,
-  targetName,
-  type TargetFacts,
-  targetProblems,
-} from '../src/init';
-
-const COMMIT = '0123456789abcdef0123456789abcdef01234567';
+import { targetName, type TargetFacts, targetProblems } from '../src/init';
 
 const accepted: TargetFacts = {
   path: '/work/my-app',
@@ -71,37 +62,6 @@ describe('init', () => {
 
     it('accepts a folder name with dots, underscores and digits', () => {
       expect(targetProblems({ ...accepted, path: '/work/app_2.0-x' })).toEqual([]);
-    });
-  });
-
-  describe('changesProblem()', () => {
-    it('is undefined for no changes', () => {
-      expect(changesProblem('', 'Changed')).toBeUndefined();
-      expect(changesProblem('\n', 'Changed')).toBeUndefined();
-    });
-
-    it('lists the changes under the message', () => {
-      expect(changesProblem(' D tools/a.ts\n?? bin/dev\n', 'Changed')).toBe(
-        'Changed:\n   D tools/a.ts\n  ?? bin/dev',
-      );
-    });
-  });
-
-  describe('parseCommit()', () => {
-    it('reads a full commit hash with its newline', () => {
-      expect(parseCommit(`${COMMIT}\n`)).toBe(COMMIT);
-    });
-
-    it('is undefined for anything else', () => {
-      expect(parseCommit('')).toBeUndefined();
-      expect(parseCommit('abc123')).toBeUndefined();
-      expect(parseCommit('HEAD')).toBeUndefined();
-    });
-  });
-
-  describe('markerText()', () => {
-    it('is the commit in the marker file format', () => {
-      expect(markerText(COMMIT)).toBe(`{ "commit": "${COMMIT}" }\n`);
     });
   });
 });

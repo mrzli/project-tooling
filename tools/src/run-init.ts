@@ -2,17 +2,16 @@ import { join, resolve } from 'node:path';
 
 import type { ProgramEnd, Step } from './bootstrap';
 import type { PathKind } from './effects';
+import { TOOLING_PATHS, targetName, targetProblems } from './init';
+import { loadManifest, TEMPLATE_FOLDER } from './manifest';
+import { type ProjectFilesEffects, readProjectFiles, writeProjectFiles } from './project-files';
 import {
   changesProblem,
   MARKER_PATH,
   markerText,
-  parseCommit,
-  TOOLING_PATHS,
-  targetName,
-  targetProblems,
-} from './init';
-import { loadManifest, TEMPLATE_FOLDER } from './manifest';
-import { type ProjectFilesEffects, readProjectFiles, writeProjectFiles } from './project-files';
+  readTemplateCommit,
+  type TemplateCommitEffects,
+} from './template-commit';
 
 // bin/dev init <path>: sets up the template's tooling in an existing Git
 // repository. It copies the template's owned and starting files, fills in the
@@ -21,7 +20,7 @@ import { type ProjectFilesEffects, readProjectFiles, writeProjectFiles } from '.
 // lockfile first. It commits nothing.
 
 // What init uses of the outside world.
-export interface InitEffects extends ProjectFilesEffects {
+export interface InitEffects extends ProjectFilesEffects, TemplateCommitEffects {
   readonly out: (line: string) => void;
   readonly err: (line: string) => void;
   readonly readText: (path: string) => Promise<string | undefined>;
@@ -31,12 +30,6 @@ export interface InitEffects extends ProjectFilesEffects {
   readonly writeFile: (path: string, bytes: Uint8Array, mode: number) => Promise<void>;
   // What is at a path, following links.
   readonly pathKind: (path: string) => Promise<PathKind>;
-  // Runs a step and returns its standard output, with its problem when it
-  // failed.
-  readonly runStepCaptured: (step: Step) => Promise<{
-    readonly problem: string | undefined;
-    readonly stdout: string;
-  }>;
   // Runs a step with its output on the terminal.
   readonly runStep: (step: Step) => Promise<ProgramEnd>;
 }
@@ -78,38 +71,11 @@ export async function runInit(
   }
   const { files } = planned;
 
-  const templateStatus = await effects.runStepCaptured({
-    name: 'git status of the template',
-    cwd: repositoryFolder,
-    argv: [
-      'git',
-      'status',
-      '--porcelain',
-      '--untracked-files=all',
-      '--ignored',
-      '--',
-      TEMPLATE_FOLDER,
-    ],
-  });
-  if (templateStatus.problem !== undefined) {
-    return refuse(effects, [templateStatus.problem]);
+  const templateCommit = await readTemplateCommit(repositoryFolder, 'init', effects);
+  if (templateCommit.kind === 'problem') {
+    return refuse(effects, [templateCommit.message]);
   }
-  const templateChanges = changesProblem(
-    templateStatus.stdout,
-    `This repository has uncommitted or ignored files under ${TEMPLATE_FOLDER}/, so its commit would not describe what init copies`,
-  );
-  if (templateChanges !== undefined) {
-    return refuse(effects, [templateChanges]);
-  }
-  const head = await effects.runStepCaptured({
-    name: 'git rev-parse HEAD',
-    cwd: repositoryFolder,
-    argv: ['git', 'rev-parse', 'HEAD'],
-  });
-  const commit = head.problem === undefined ? parseCommit(head.stdout) : undefined;
-  if (commit === undefined) {
-    return refuse(effects, [head.problem ?? 'git rev-parse HEAD printed no commit']);
-  }
+  const { commit } = templateCommit;
 
   const written = [...files.map(({ path }) => path), MARKER_PATH];
   const targetStatus = await effects.runStepCaptured({
