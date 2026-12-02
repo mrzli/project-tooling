@@ -18,7 +18,7 @@ export interface ProgramEnd {
   // Its exit code: 128 plus the signal's number when a signal ended it, 127
   // when it was not found, or 1 when it could not be started otherwise.
   readonly status: number;
-  // What went wrong, such as "exit status 2" or "ended by signal SIGTERM", or
+  // What went wrong, such as "exit status 2" or "ended by SIGTERM", or
   // undefined when it succeeded.
   readonly problem: string | undefined;
 }

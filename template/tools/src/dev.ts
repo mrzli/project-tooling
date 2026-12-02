@@ -7,6 +7,7 @@ import {
   type DevOutput,
   ensureNever,
   ensureToolPackages,
+  exitCodeOf,
   findOwnerFolder,
   ignoringInterrupts,
   installEffects,
@@ -149,18 +150,9 @@ async function restartWith(words: readonly string[]): Promise<number> {
       sendToParent,
     ),
   );
-  switch (end.kind) {
-    case 'ended': {
-      return end.exitCode;
-    }
-    case 'not-started': {
-      output.err(`bin/dev: ${end.problem}`);
-      return end.status;
-    }
-    default: {
-      return ensureNever(end);
-    }
-  }
+  return exitCodeOf(end, (problem) => {
+    output.err(`bin/dev: ${problem}`);
+  });
 }
 
 process.exitCode = await main(process.argv.slice(2));

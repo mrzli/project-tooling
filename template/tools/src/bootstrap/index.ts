@@ -10,6 +10,6 @@ export { ensureToolPackages } from './install';
 export { ignoringInterrupts } from './interrupts';
 export { ensureNever } from './never';
 export { findOwnerFolder } from './owner-folder';
-export { couldNotStart, programEnd } from './program-end';
+export { couldNotStart, exitCodeOf, programEnd, signalName } from './program-end';
 export type { Environment, NotStarted, ProgramEnd, StartFailure, Step } from './steps';
 export { isRestarted, restartEnvironment, startAction, withoutRestartMark } from './start';
