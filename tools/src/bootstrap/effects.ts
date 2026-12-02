@@ -64,7 +64,16 @@ export interface Stdio<
 // one that passes it on to this process's parent.
 export type Relay = (message: unknown) => void;
 
-// Starts the step's program in environment, with stdio. A program that is not
+// The IPC channel to a program that Bun.spawn starts, as Bun documents for its
+// ipc and onDisconnect options: onMessage receives each message that the
+// program sends, and onDisconnect is called when the channel closes.
+export interface Channel {
+  readonly onMessage: Relay;
+  readonly onDisconnect: () => void;
+}
+
+// Starts the step's program in environment, with stdio, and with an IPC
+// channel when one is given. A program that is not
 // found, or not executable where it is looked up, ends with the shell's status
 // 127. It is looked for first, as Bun documents for Bun.spawn, because Bun
 // does not document the error that Bun.spawn throws for one.
@@ -76,9 +85,19 @@ export function startProgram<
   step: Step,
   environment: Environment,
   stdio: Stdio<In, Out, Err>,
+  channel?: Channel,
 ): Promise<Start<Bun.Subprocess<In, Out, Err>>> {
+  const options = { cwd: step.cwd, env: { ...environment }, ...stdio };
   return startWith(step, environment, () =>
-    Bun.spawn([...step.argv], { cwd: step.cwd, env: { ...environment }, ...stdio }),
+    channel === undefined
+      ? Bun.spawn([...step.argv], options)
+      : Bun.spawn([...step.argv], {
+          ...options,
+          ipc: (message: unknown) => {
+            channel.onMessage(message);
+          },
+          onDisconnect: channel.onDisconnect,
+        }),
   );
 }
 
