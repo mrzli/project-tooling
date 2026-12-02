@@ -24,12 +24,12 @@ write its specifics in `tools/docs/conventions/project.md`, and make
 `bin/dev verify` the project's required check. When the project runs Oxlint
 or oxfmt from its root, also leave `tools/` out of those runs, and add that
 rule to the project's root `AGENTS.md`, where an agent changing the root's
-lint or format configuration reads it. Do the same for a project moved onto
-the template by hand. The owned `tools/.oxlintrc.json` is type-aware, and an
+lint or format configuration reads it. A project moved onto the template by
+hand does the same. The owned `tools/.oxlintrc.json` is type-aware, and an
 Oxlint run from the root fails on a type-aware configuration nested in
-`tools/`. oxfmt leaves `tools/` out so that only the owned `.oxfmtrc.json`
-formats it. `bin/dev verify` lints and formats `tools/` with the owned
-configurations.
+`tools/`. A root oxfmt run leaves `tools/` out so that only the owned
+`.oxfmtrc.json` formats it. `bin/dev verify` lints and formats `tools/` with
+the owned configurations.
 
 Run `bin/dev sync [paths...] [--only <names>] [--check]` to bring the
 template's later changes into the projects that use it. It finds them through

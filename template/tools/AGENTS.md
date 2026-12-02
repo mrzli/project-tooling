@@ -77,8 +77,9 @@ checks this.
 - Import modules without `.ts` extensions. Oxlint checks this.
 - When the project runs Oxlint or oxfmt from its root, leave `tools/` out of
   those runs. The owned `.oxlintrc.json` is type-aware, and an Oxlint run from
-  the root fails on a type-aware configuration nested in `tools/`. oxfmt
-  leaves `tools/` out so that only the owned `.oxfmtrc.json` formats it.
+  the root fails on a type-aware configuration nested in `tools/`. A root
+  oxfmt run leaves `tools/` out so that only the owned `.oxfmtrc.json` formats
+  it.
   `bin/dev verify` lints and formats `tools/` with the owned configurations.
 - Pin dependencies exactly. `bunfig.toml` adds exact versions and admits only
   versions at least three days old. Commit `bun.lock`.
