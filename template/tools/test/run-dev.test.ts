@@ -11,6 +11,7 @@ async function run(words: readonly string[]) {
   const input: DevInput = {
     words,
     width: 80,
+    processors: 1,
     projectFolder: '/p/project',
     ownerFolder: '/p/mrzli-jslib',
     workingFolder: '/p/project',
@@ -20,9 +21,10 @@ async function run(words: readonly string[]) {
     interactive: false,
     restart: ['bun', 'dev.ts'],
     output: {
-      write: (text) => {
-        written.push(text);
+      writeOut: (chunk) => {
+        written.push(String(chunk));
       },
+      writeErr: () => {},
       out: (line) => {
         outLines.push(line);
       },
@@ -32,7 +34,10 @@ async function run(words: readonly string[]) {
     },
     now: () => 0,
     sendToParent: undefined,
-    ignoringInterrupts: (action) => action(),
+    events: { on: () => undefined, off: () => undefined },
+    exit: (code) => {
+      throw new Error(`exit ${code}`);
+    },
   };
   const code = await runDev(input);
   return { code, written, outLines, errLines };

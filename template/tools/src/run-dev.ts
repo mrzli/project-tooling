@@ -26,7 +26,7 @@ export async function runDev(input: DevInput): Promise<number> {
   const result = await read(devProgram, input.words, input.width);
   switch (result.outcome) {
     case 'completion': {
-      effects.write(result.text);
+      effects.writeOut(result.text);
       return 0;
     }
     case 'help': {

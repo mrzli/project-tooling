@@ -1,10 +1,11 @@
 // Copied from mrzli/project-tooling by its sync. Edit it there.
 import { describe, expect, it } from 'bun:test';
 
-import { type InterruptEvents, ignoringInterrupts } from '../../src/bootstrap/interrupts';
+import type { ProcessEvents } from '../../src/bootstrap/dev-input';
+import { ignoringInterrupts } from '../../src/bootstrap/interrupts';
 
 // Events that record which listeners take SIGINT.
-function eventsOf(): { readonly events: InterruptEvents; readonly listeners: Set<() => void> } {
+function eventsOf(): { readonly events: ProcessEvents; readonly listeners: Set<() => void> } {
   const listeners = new Set<() => void>();
   return {
     events: {

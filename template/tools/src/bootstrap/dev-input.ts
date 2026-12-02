@@ -5,13 +5,26 @@ import type { Environment } from './steps';
 
 // Writing to the terminal, which every command needs.
 export interface DevOutput {
-  // Writes text to the standard output as it is, without adding a newline, as
-  // the shell's completion needs it.
-  readonly write: (text: string) => void;
+  // Writes the chunk to the standard output as it is, without adding a
+  // newline, as the shell's completion needs it.
+  readonly writeOut: (chunk: Uint8Array | string) => void;
+  // Writes the chunk to the standard error output as it is, without adding a
+  // newline.
+  readonly writeErr: (chunk: Uint8Array | string) => void;
   // Writes a line to the standard output.
   readonly out: (line: string) => void;
   // Writes a line to the standard error output.
   readonly err: (line: string) => void;
+}
+
+// The stop signals that bin/dev listens to.
+export type StopSignal = 'SIGINT' | 'SIGTERM' | 'SIGHUP';
+
+// The part of the process that the stop signals and its exit reach: listening
+// and stopping to listen, as Node's process events are documented.
+export interface ProcessEvents {
+  readonly on: (event: StopSignal | 'exit', listener: () => void) => unknown;
+  readonly off: (event: StopSignal | 'exit', listener: () => void) => unknown;
 }
 
 // The process state that the project's commands may use, read once by
@@ -21,6 +34,9 @@ export interface DevInput {
   readonly words: readonly string[];
   // The width that help and usage text wrap at: the terminal's, or 80.
   readonly width: number;
+  // The number of processors this process may use, such as for how many jobs
+  // run at once.
+  readonly processors: number;
   // The checkout that runs, the main one or a worktree.
   readonly projectFolder: string;
   // ~/projects/personal/mrzli-jslib, which holds the linked libraries.
@@ -46,7 +62,11 @@ export interface DevInput {
   // Sends a message to the bin/dev that started this one as its child with an
   // IPC channel, or undefined when no process did.
   readonly sendToParent: ((message: unknown) => void) | undefined;
-  // Runs the action while bin/dev ignores Ctrl+C. The programs it runs still
-  // get the interrupt, so bin/dev ends cleanly after them.
-  readonly ignoringInterrupts: <Result>(action: () => Promise<Result>) => Promise<Result>;
+  // The stop signals and the process's exit, for cleaning up. Pass it to
+  // ignoringInterrupts from bootstrap to ignore Ctrl+C while a program runs.
+  readonly events: ProcessEvents;
+  // Ends the process with the exit code at once, such as from a stop signal's
+  // listener after cleaning up. Code that returns normally returns its exit
+  // code from runDev instead.
+  readonly exit: (code: number) => never;
 }
