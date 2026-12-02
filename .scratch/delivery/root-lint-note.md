@@ -55,4 +55,12 @@ from trading-lab (2026-12-02), whose `tools/src/run-dev.ts` and
 - Footprint: `template/tools/src/bootstrap/`, `template/tools/src/dev.ts`,
   `template/tools/AGENTS.md`, their tests and copies, the marker.
 - Depends on: 1 (the owned `AGENTS.md` and the marker).
-- Status: in progress.
+- Status: integrated.
+- Commits: be14548, c118210, 2968f4b, 6bf9429.
+- Times: about 15 min from start to integration; fork 2.7 and 0.5 min;
+  reviews 1.8 and under 1 min.
+- Measurements: fork; Opus review 1 major (Ctrl+C on the restart path), 2
+  minor, 2 nits; fixed in one round; follow-up found nothing new; first run
+  of the checks failed (lint, types).
+- Follow-up: trading-lab's own `tools/test/run-dev.test.ts` must add the three
+  fields at its next sync (handoff written).
