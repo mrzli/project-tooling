@@ -4,7 +4,7 @@ import { dirname, isAbsolute } from 'node:path';
 
 import type { InstallEffects } from './install';
 import { couldNotStart, type EndSignal, programEnd } from './program-end';
-import type { Environment, InheritedEnd, NotStarted, Step, StepEnd } from './steps';
+import type { Environment, InheritedEnd, NotStarted, StartFailure, Step, StepEnd } from './steps';
 
 // The real effects of the start-up. They use no packages of the tools' own, so
 // that bin/dev can run them before the packages are installed. Every program
@@ -61,7 +61,8 @@ export interface Stdio<
 }
 
 // Starts the step's program in environment, with stdio. A program that is not
-// found ends with the shell's status 127. It is looked for first, as Bun
+// found, or not executable where it is looked up, ends with the shell's status
+// 127. It is looked for first, as Bun
 // documents for Bun.spawn, because Bun does not document the error that
 // Bun.spawn throws for one.
 export async function startProgram<
@@ -73,8 +74,9 @@ export async function startProgram<
   environment: Environment,
   stdio: Stdio<In, Out, Err>,
 ): Promise<Start<Bun.Subprocess<In, Out, Err>>> {
-  if (!(await programExists(step, environment))) {
-    return { kind: 'not-started', end: couldNotStart(step, { kind: 'not-found' }) };
+  const failure = await findProgram(step, environment);
+  if (failure !== undefined) {
+    return { kind: 'not-started', end: couldNotStart(step, failure) };
   }
   try {
     const child = Bun.spawn([...step.argv], { cwd: step.cwd, env: { ...environment }, ...stdio });
@@ -115,30 +117,38 @@ export async function runInherited(step: Step, environment: Environment): Promis
   return { kind: 'ended', exitCode: programEnd(status, child.signalCode).status };
 }
 
-// Whether the step's program exists. A name is looked up with Bun.which in the
-// PATH of environment, as Bun.spawn finds it when given an environment, and a
-// relative path from the step's folder, as Bun.which documents for its cwd.
-// Bun.which does not document an absolute path, such as process.execPath, so
-// that is checked as a file instead.
-async function programExists(step: Step, environment: Environment): Promise<boolean> {
+// Why the step's program can't be started, or undefined when it is there to
+// start. A name is looked up with Bun.which in the PATH of environment, as
+// Bun.spawn finds it when given an environment, or in the default PATH when
+// environment has none, as Bun.spawn does then. A relative path is looked up
+// from the step's folder, as Bun.which documents for its cwd. Bun.which does
+// not document an absolute path, such as process.execPath, so that is checked
+// as a file instead.
+async function findProgram(
+  step: Step,
+  environment: Environment,
+): Promise<StartFailure | undefined> {
   const program = step.argv[0];
   if (isAbsolute(program)) {
-    return isFile(program);
+    return fileFailure(program);
   }
-  // An unset PATH finds no program, rather than falling back to this
-  // process's own PATH.
-  return Bun.which(program, { PATH: environment['PATH'] ?? '', cwd: step.cwd }) !== null;
+  const path = environment['PATH'];
+  const options = path === undefined ? { cwd: step.cwd } : { PATH: path, cwd: step.cwd };
+  return Bun.which(program, options) === null ? { kind: 'not-found' } : undefined;
 }
 
-// Whether a file, or a link to one, is at the path.
-async function isFile(path: string): Promise<boolean> {
+// Why no program can be started from the path, or undefined when a file, or a
+// link to one, is there. Nothing there is not found. Any other problem reading
+// the path, such as one too long or a folder that can't be read, is the
+// error.
+async function fileFailure(path: string): Promise<StartFailure | undefined> {
   try {
-    return (await stat(path)).isFile();
+    return (await stat(path)).isFile() ? undefined : { kind: 'not-found' };
   } catch (error) {
     if (hasCode(error, 'ENOENT') || hasCode(error, 'ENOTDIR')) {
-      return false;
+      return { kind: 'not-found' };
     }
-    throw error;
+    return { kind: 'error', error };
   }
 }
 

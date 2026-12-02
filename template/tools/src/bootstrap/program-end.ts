@@ -38,7 +38,10 @@ export function couldNotStart(step: Step, failure: StartFailure): NotStarted {
   const start = `could not start ${program} for ${step.name}`;
   switch (failure.kind) {
     case 'not-found': {
-      return { status: notFoundStatus, problem: `${start}: ${program} was not found` };
+      return {
+        status: notFoundStatus,
+        problem: `${start}: ${program} was not found or is not executable`,
+      };
     }
     case 'error': {
       return { status: notStartedStatus, problem: `${start}: ${String(failure.error)}` };

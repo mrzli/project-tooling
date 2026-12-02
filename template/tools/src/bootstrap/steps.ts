@@ -35,7 +35,8 @@ export interface StartFailureBase {
   readonly kind: StartFailureKind;
 }
 
-// The program was not found where it was looked for.
+// No program to start was found where it was looked for: nothing there, or
+// nothing executable.
 export interface StartFailureNotFound extends StartFailureBase {
   readonly kind: 'not-found';
 }

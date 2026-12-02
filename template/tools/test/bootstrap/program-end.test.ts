@@ -32,7 +32,7 @@ describe('program-end', () => {
     it('ends a program that was not found with the shell status 127, naming it', () => {
       expect(couldNotStart(step, { kind: 'not-found' })).toEqual({
         status: 127,
-        problem: 'could not start bun for install: bun was not found',
+        problem: 'could not start bun for install: bun was not found or is not executable',
       });
     });
 
