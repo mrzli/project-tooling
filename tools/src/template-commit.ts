@@ -130,6 +130,15 @@ export async function readTemplateCommit(
   if (changes !== undefined) {
     return { kind: 'problem', message: changes };
   }
+  return readNewestTemplateCommit(repositoryFolder, effects);
+}
+
+// The newest commit of this repository that changed the template, whatever
+// the template's uncommitted files.
+export async function readNewestTemplateCommit(
+  repositoryFolder: string,
+  effects: TemplateCommitEffects,
+): Promise<TemplateCommit> {
   const log = await effects.runStepCaptured({
     name: 'git log of the template',
     cwd: repositoryFolder,

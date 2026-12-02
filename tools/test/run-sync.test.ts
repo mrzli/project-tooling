@@ -60,6 +60,9 @@ interface World {
   readonly failing?: readonly string[];
   // A path whose writing throws.
   readonly throwing?: string;
+  // The files committed on the main branch of /p/proj, by path relative to
+  // it, when they differ from its checkout's.
+  readonly committed?: Readonly<Record<string, string>>;
 }
 
 // Where the worktree of the project proj is.
@@ -88,6 +91,14 @@ function worldOf(world: World = {}) {
   const text = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
   const below = (folder: string) =>
     [...files.keys()].filter((path) => path.startsWith(`${folder}/`));
+  // The files committed on a project's main branch, by path relative to it:
+  // those of its checkout, unless the world says otherwise.
+  const committedOf = (folder: string) =>
+    new Map(
+      folder === '/p/proj' && world.committed !== undefined
+        ? Object.entries(world.committed)
+        : below(folder).map((path) => [path.slice(folder.length + 1), files.get(path) ?? '']),
+    );
   const write = (path: string, content: string) => {
     if (path === world.throwing) {
       return Promise.reject(new Error(`could not write ${path}`));
@@ -123,6 +134,13 @@ function worldOf(world: World = {}) {
       return Promise.resolve();
     },
     makeTemporaryFolder: (prefix) => Promise.resolve(`/tmp/${prefix}1`),
+    readCommittedFile: (folder, object) => {
+      steps.push(`${folder}: git show ${object}`);
+      const content = committedOf(folder).get(object.slice(object.indexOf(':') + 1));
+      return content === undefined
+        ? Promise.reject(new Error(`no ${object}`))
+        : Promise.resolve(new TextEncoder().encode(content));
+    },
     makeLink: (path, target) => {
       steps.push(`link ${path} -> ${target}`);
       return Promise.resolve();
@@ -144,7 +162,13 @@ function worldOf(world: World = {}) {
           files.set(`${worktree}${path.slice(step.cwd.length)}`, files.get(path) ?? '');
         }
       }
-      return Promise.resolve({ problem, stdout: stdout[step.name] ?? '' });
+      const tree = [...committedOf(step.cwd).keys()]
+        .map((path) => `100644 blob 0123abcd\t${path}\0`)
+        .join('');
+      return Promise.resolve({
+        problem,
+        stdout: step.name === 'git ls-tree' ? tree : (stdout[step.name] ?? ''),
+      });
     },
     runStep: (step: Step): Promise<ProgramEnd> => {
       steps.push(`${step.cwd}: ${step.argv.join(' ')}`);
@@ -214,7 +238,38 @@ describe('run-sync', () => {
       expect(world.steps).toEqual([
         '/repo: git rev-parse --path-format=absolute --git-common-dir',
         '/work: arc projects local',
+        '/repo: git log -1 --format=%H -- template/',
+        '/p/proj: git for-each-ref --format=%(refname) refs/heads/main refs/heads/master refs/heads/sync-project-tooling-0123456',
+        '/p/proj: git ls-tree -r -z --full-tree refs/heads/main',
+        '/p/proj: git show refs/heads/main:bin/dev',
+        '/p/proj: git show refs/heads/main:tools/docs/conventions/shared/code-style.md',
+        '/p/proj: git show refs/heads/main:tools/src/bootstrap/extra.ts',
+        '/p/proj: git show refs/heads/main:tools/src/bootstrap/index.ts',
+        '/p/proj: git show refs/heads/main:tools/package.json',
+        '/p/proj: git show refs/heads/main:tools/project-tooling.json',
       ]);
+    });
+
+    it("checks another project's main branch, as a sync would, not its checkout", async () => {
+      const committed = Object.fromEntries(
+        Object.entries(SYNCED).map(([path, content]) => [path.slice('/p/proj/'.length), content]),
+      );
+      const drifted = worldOf({ files: DRIFTED, committed });
+      expect(await runSync(places, check, drifted.effects)).toBe(0);
+      const behind = worldOf({ committed: { ...committed, 'bin/dev': 'old' } });
+      expect(await runSync(places, check, behind.effects)).toBe(1);
+      expect(behind.shown).toContain('out:   differs bin/dev');
+    });
+
+    it('fails a check of a project that a sync would refuse', async () => {
+      for (const refs of [
+        'refs/heads/main\nrefs/heads/master\n',
+        'refs/heads/main\nrefs/heads/sync-project-tooling-0123456\n',
+      ]) {
+        const world = worldOf({ stdout: { 'git for-each-ref': refs } });
+        expect(await runSync(places, check, world.effects)).toBe(1);
+        expect(world.shown[0]).toBe('err: Failed in 1 of 1 project:');
+      }
     });
 
     it('reports a missing marker as a difference', async () => {
@@ -288,7 +343,7 @@ describe('run-sync', () => {
         world.steps.filter((step) => !step.startsWith('/repo') && !step.startsWith('/work')),
       ).toEqual([
         '/p/proj: git for-each-ref --format=%(refname) refs/heads/main refs/heads/master refs/heads/sync-project-tooling-0123456',
-        `/p/proj: git worktree add --quiet --detach ${WORKTREE} main`,
+        `/p/proj: git worktree add --quiet --detach ${WORKTREE} refs/heads/main`,
         `${WORKTREE}: git switch --quiet -c sync-project-tooling-0123456`,
         `link ${WORKTREE}/tools/.links/mrzli-jslib -> /owner`,
         `${WORKTREE}/tools: /runtime/bun install`,
@@ -356,6 +411,39 @@ describe('run-sync', () => {
       expect(world.steps.join('\n')).not.toContain('git worktree');
     });
 
+    it('refuses a project with both a main and a master branch', async () => {
+      const world = worldOf({
+        files: DRIFTED,
+        stdout: { 'git for-each-ref': 'refs/heads/main\nrefs/heads/master\n' },
+      });
+      expect(await runSync(places, sync, world.effects)).toBe(1);
+      expect(world.shown.join('\n')).toContain('proj: It has both a main and a master branch');
+      expect(world.steps.join('\n')).not.toContain('git worktree');
+    });
+
+    it('starts from master when it is the main branch', async () => {
+      const world = worldOf({
+        files: DRIFTED,
+        stdout: { 'git for-each-ref': 'refs/heads/master\n' },
+      });
+      expect(await runSync(places, sync, world.effects)).toBe(0);
+      expect(world.steps).toContain(
+        `/p/proj: git worktree add --quiet --detach ${WORKTREE} refs/heads/master`,
+      );
+    });
+
+    it('reports the branch when removing the worktree throws after the commit', async () => {
+      const world = worldOf({ files: DRIFTED });
+      const effects: SyncEffects = {
+        ...world.effects,
+        removeFolder: () => Promise.reject(new Error('busy')),
+      };
+      expect(await runSync(places, sync, effects)).toBe(1);
+      expect(world.shown).toContain(
+        `err:   proj: Committed on the new branch sync-project-tooling-0123456, but could not remove the worktree ${WORKTREE}: busy`,
+      );
+    });
+
     it('removes the temporary folder when the worktree cannot be made', async () => {
       const world = worldOf({ files: DRIFTED, failing: ['git worktree add'] });
       expect(await runSync(places, sync, world.effects)).toBe(1);
@@ -376,7 +464,7 @@ describe('run-sync', () => {
         expect(world.files.get('/p/proj/bin/dev')).toBe('changed');
         expect(world.steps.join('\n')).not.toContain('git worktree remove');
         expect(world.shown).toContain(
-          `err:   proj: ${message}. The synced files stay uncommitted in the worktree ${WORKTREE}, on the branch sync-project-tooling-0123456.`,
+          `err:   proj: ${message}. The synced files stay uncommitted in the worktree ${WORKTREE}, on the branch sync-project-tooling-0123456. Clearing the temporary folder loses its files; git worktree prune in /p/proj then removes the stale worktree entry.`,
         );
       });
     }
@@ -402,7 +490,7 @@ describe('run-sync', () => {
       expect(world.files.get(`${WORKTREE}/bin/dev`)).toBe('dev');
       expect(world.steps).not.toContain(`/p/proj: git worktree remove --force ${WORKTREE}`);
       expect(world.shown).toContain(
-        `err:   proj: could not write ${WORKTREE}/tools/package.json. The worktree ${WORKTREE} stays as it is, on the branch sync-project-tooling-0123456.`,
+        `err:   proj: could not write ${WORKTREE}/tools/package.json. The worktree ${WORKTREE} stays as it is, on the branch sync-project-tooling-0123456. Clearing the temporary folder loses its files; git worktree prune in /p/proj then removes the stale worktree entry.`,
       );
       expect(world.steps).toContain(
         '/p/other: git worktree remove --force /tmp/sync-other-1/other',
@@ -506,7 +594,7 @@ describe('run-sync', () => {
       expect(await runSync(places, { ...sync, paths: ['/main'] }, world.effects)).toBe(1);
       expect(world.files.get('/repo/bin/dev')).toBe('changed');
       expect(world.shown.join('\n')).toContain(
-        'It has uncommitted or ignored changes in the paths that sync writes',
+        'This repository has uncommitted or ignored changes in the paths that sync writes',
       );
     });
 

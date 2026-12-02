@@ -9,6 +9,7 @@ import {
   failureLines,
   markerChanges,
   onlyNames,
+  parseTree,
   parseArcProjects,
   type Project,
   projectReportLines,
@@ -136,6 +137,24 @@ describe('sync', () => {
       expect(currentBranchProblem('main\n')).toContain('on its main branch main');
       expect(currentBranchProblem('master\n')).toContain('on its main branch master');
       expect(currentBranchProblem('\n')).toContain('no current branch');
+    });
+  });
+
+  describe('parseTree()', () => {
+    it('reads the regular files with their modes, and leaves out links and submodules', () => {
+      const stdout = [
+        '100644 blob 0123abcd\ttools/a b.ts',
+        '100755 blob 4567cdef\tbin/dev',
+        '120000 blob 89abcdef\tlink',
+        '160000 commit 0123abcd\tsub',
+        '',
+      ].join('\0');
+      expect(parseTree(stdout)).toEqual(
+        new Map([
+          ['tools/a b.ts', 0o644],
+          ['bin/dev', 0o755],
+        ]),
+      );
     });
   });
 

@@ -13,7 +13,9 @@ import {
 } from './owned-copies';
 import { type ProjectFilesEffects, readProjectFiles, type TemplateFile } from './project-files';
 import {
+  type BaseRead,
   branchName,
+  branchRef,
   branchRefs,
   changeLines,
   commitMessage,
@@ -25,6 +27,7 @@ import {
   type Project,
   type ProjectFailure,
   type ProjectQuery,
+  parseTree,
   projectReportLines,
   projectsOf,
   selectProjects,
@@ -39,6 +42,7 @@ import {
   MARKER_PATH,
   markerProblem,
   markerText,
+  readNewestTemplateCommit,
   readTemplateCommit,
   type TemplateCommit,
   type TemplateCommitEffects,
@@ -75,6 +79,9 @@ export interface SyncEffects extends ProjectFilesEffects, TemplateCommitEffects 
   // Makes a new, empty folder in the system's temporary folder, its name
   // starting with prefix, and returns its path. It stays until removed.
   readonly makeTemporaryFolder: (prefix: string) => Promise<string>;
+  // Reads a file of a commit in the Git repository at folder, as bytes.
+  // object names it as <commit>:<path>. Throws when Git fails.
+  readonly readCommittedFile: (folder: string, object: string) => Promise<Uint8Array>;
   // Makes the path a symbolic link to the target, with the folders it needs.
   readonly makeLink: (path: string, target: string) => Promise<void>;
   // What is at a path, following links.
@@ -148,12 +155,13 @@ interface ProjectResultFailed extends ProjectResultBase {
 
 type ProjectResult = ProjectResultSame | ProjectResultChanged | ProjectResultFailed;
 
-// A run that may start: its projects, what they are synced to, and for a
-// sync, not a check, the commit that the markers record.
+// A run that may start: its projects, what they are synced to, and the
+// template commit, which a sync records in the markers and which names the
+// sync branches.
 export interface Prepared {
   readonly projects: readonly Project[];
   readonly source: Source;
-  readonly commit: string | undefined;
+  readonly commit: string;
 }
 
 export const PREPARED_READ_KINDS = ['prepared', 'problem'] as const;
@@ -207,7 +215,7 @@ export async function syncProjects(
   }
   const { projects, source } = read.prepared;
   let { commit } = read.prepared;
-  if (commit !== undefined && source.templateShared.changes.length > 0) {
+  if (!check && source.templateShared.changes.length > 0) {
     const refreshed = await refreshTemplateShared(places, source.templateShared, effects);
     if (refreshed.kind === 'problem') {
       effects.err(refreshed.message);
@@ -220,7 +228,7 @@ export async function syncProjects(
   for (const project of projects) {
     let result: ProjectResult;
     try {
-      result = await syncProject(project, source, commit, places, effects);
+      result = await syncProject(project, source, check, commit, places, effects);
     } catch (error) {
       result = { kind: 'failed', reason: errorMessage(error) };
     }
@@ -239,9 +247,10 @@ export async function syncProjects(
 }
 
 // Runs every check that can refuse a run before it writes anything: the
-// manifest, the projects, the template and .meta, and for a sync, that the
-// template is committed, and that this repository is among the projects when
-// the template's copy of the shared conventions needs a refresh.
+// manifest, the projects, the template and .meta, the template commit, and
+// for a sync, that the template is committed, and that this repository is
+// among the projects when the template's copy of the shared conventions needs
+// a refresh.
 export async function prepareSync(
   places: SyncPlaces,
   query: ProjectQuery,
@@ -261,29 +270,83 @@ export async function prepareSync(
     return prepareProblem(sourceRead.problems);
   }
   const { source } = sourceRead;
-  const prepared = { projects: found.projects, source, commit: undefined };
-  if (check) {
-    return { kind: 'prepared', prepared };
-  }
-  const templateCommit = await readTemplateCommit(places.repositoryFolder, 'sync', effects);
+  // A check does not need the template committed: it only names the branch
+  // that a sync would make.
+  const templateCommit = check
+    ? await readNewestTemplateCommit(places.repositoryFolder, effects)
+    : await readTemplateCommit(places.repositoryFolder, 'sync', effects);
   if (templateCommit.kind === 'problem') {
     return prepareProblem([templateCommit.message]);
+  }
+  const prepared = { projects: found.projects, source, commit: templateCommit.commit };
+  if (check) {
+    return { kind: 'prepared', prepared };
   }
   if (source.templateShared.changes.length > 0 && !found.projects.some(({ self }) => self)) {
     return prepareProblem([
       `The template's ${SHARED_CONVENTIONS}/ differs from .meta's, so a sync must refresh it, which happens only when this repository is among the projects. Sync it too, such as with bin/dev sync ${places.repositoryFolder}.`,
     ]);
   }
-  return { kind: 'prepared', prepared: { ...prepared, commit: templateCommit.commit } };
+  return { kind: 'prepared', prepared };
 }
 
 function prepareProblem(problems: readonly string[]): PreparedReadProblem {
   return { kind: 'problem', problems, exitCode: 1 };
 }
 
+// The problem that would stop the sync of this repository, when it is among
+// the prepared projects, once the template's package.json is templatePackage
+// and the template has a new commit: its current branch, or uncommitted or
+// ignored changes in the paths that the sync would write. update-deps checks
+// it before it commits the template's new pins.
+export async function selfSyncProblem(
+  places: SyncPlaces,
+  prepared: Prepared,
+  templatePackage: string,
+  effects: SyncEffects,
+): Promise<string | undefined> {
+  const self = prepared.projects.find((project) => project.self);
+  if (self === undefined) {
+    return undefined;
+  }
+  const branch = await selfBranchProblem(places.repositoryFolder, effects);
+  if (branch !== undefined) {
+    return branch;
+  }
+  const source = { ...prepared.source, templatePackage };
+  const read = await planProject(checkoutFiles(self.folder, effects), source, undefined);
+  if (read.kind === 'problem') {
+    return read.message;
+  }
+  // A new template commit always moves the marker.
+  const touched = touchedPaths({ ...read.plan, writesMarker: true }, source.manifest);
+  return selfDirtyProblem(self.folder, touched, effects);
+}
+
+// The problem with uncommitted or ignored changes in the paths, relative to
+// this repository's checkout in folder, or undefined when there are none.
+async function selfDirtyProblem(
+  folder: string,
+  paths: readonly string[],
+  effects: SyncEffects,
+): Promise<string | undefined> {
+  const status = await effects.runStepCaptured({
+    name: 'git status',
+    cwd: folder,
+    argv: ['git', 'status', '--porcelain', '--untracked-files=all', '--ignored', '--', ...paths],
+  });
+  return (
+    status.problem ??
+    changesProblem(
+      status.stdout,
+      'This repository has uncommitted or ignored changes in the paths that sync writes',
+    )
+  );
+}
+
 // The problem with committing in this repository on its current branch, or
 // undefined when there is none.
-export async function selfBranchProblem(
+async function selfBranchProblem(
   repositoryFolder: string,
   effects: SyncEffects,
 ): Promise<string | undefined> {
@@ -505,24 +568,100 @@ async function readSharedConventions(
   return files.size === 0 ? undefined : files;
 }
 
+// Where a project's files are read from: a checkout, or a branch's commit.
+interface FileSource {
+  // The paths of the files below a folder of the project, relative to it.
+  readonly listFiles: (folder: string) => Promise<readonly string[]>;
+  // A file of the project, or undefined when it is missing.
+  readonly readFile: (path: string) => Promise<TemplateFile | undefined>;
+}
+
+// The files of the checkout or worktree in folder.
+function checkoutFiles(folder: string, effects: SyncEffects): FileSource {
+  return {
+    listFiles: (path) => effects.listFiles(join(folder, path)),
+    readFile: (path) => effects.readTemplateFile(join(folder, path)),
+  };
+}
+
+export const FILE_SOURCE_READ_KINDS = ['files', 'problem'] as const;
+export type FileSourceReadKind = (typeof FILE_SOURCE_READ_KINDS)[number];
+
+interface FileSourceReadBase {
+  readonly kind: FileSourceReadKind;
+}
+
+interface FileSourceReadFiles extends FileSourceReadBase {
+  readonly kind: 'files';
+  readonly files: FileSource;
+}
+
+interface FileSourceReadProblem extends FileSourceReadBase {
+  readonly kind: 'problem';
+  readonly message: string;
+}
+
+type FileSourceRead = FileSourceReadFiles | FileSourceReadProblem;
+
+// The files committed on a branch, given by its full name, of the Git
+// repository in folder: `git ls-tree` lists them, and `git show` reads them.
+async function branchFiles(
+  folder: string,
+  ref: string,
+  effects: SyncEffects,
+): Promise<FileSourceRead> {
+  const listed = await effects.runStepCaptured({
+    name: 'git ls-tree',
+    cwd: folder,
+    argv: ['git', 'ls-tree', '-r', '-z', '--full-tree', ref],
+  });
+  if (listed.problem !== undefined) {
+    return { kind: 'problem', message: listed.problem };
+  }
+  const tree = parseTree(listed.stdout);
+  return {
+    kind: 'files',
+    files: {
+      listFiles: (path) =>
+        Promise.resolve(
+          [...tree.keys()]
+            .filter((file) => file.startsWith(`${path}/`))
+            .map((file) => file.slice(path.length + 1))
+            .toSorted(),
+        ),
+      readFile: async (path): Promise<TemplateFile | undefined> => {
+        const mode = tree.get(path);
+        return mode === undefined
+          ? undefined
+          : { bytes: await effects.readCommittedFile(folder, `${ref}:${path}`), mode };
+      },
+    },
+  };
+}
+
+// The text of a project's file, or undefined when it is missing.
+async function readProjectText(files: FileSource, path: string): Promise<string | undefined> {
+  const file = await files.readFile(path);
+  return file === undefined ? undefined : new TextDecoder().decode(file.bytes);
+}
+
 // The project's files among the owned files and below the owned folders.
 async function readProjectOwned(
-  folder: string,
+  files: FileSource,
   manifest: Manifest,
-  effects: SyncEffects,
 ): Promise<ReadonlyMap<string, TemplateFile>> {
   const paths = [...manifest.files];
   for (const owned of manifest.folders) {
-    paths.push(...(await effects.listFiles(join(folder, owned))).map((file) => join(owned, file)));
+    paths.push(...(await files.listFiles(owned)).map((file) => join(owned, file)));
   }
-  const files = new Map<string, TemplateFile>();
+  const found = new Map<string, TemplateFile>();
   for (const path of paths) {
-    const file = await effects.readTemplateFile(join(folder, path));
+    const file = await files.readFile(path);
     if (file !== undefined) {
-      files.set(path, file);
+      found.set(path, file);
     }
   }
-  return files;
+  return found;
 }
 
 // What a project's sync must do, as planned in the folder it is synced in.
@@ -552,27 +691,26 @@ interface ProjectPlanReadProblem extends ProjectPlanReadBase {
 
 type ProjectPlanRead = ProjectPlanReadPlan | ProjectPlanReadProblem;
 
-// Reads the project's files in folder and plans its sync to commit, or for a
-// check, with commit undefined, finds its differences.
+// Reads the project's files and plans its sync to commit, or for a check,
+// with commit undefined, finds its differences.
 async function planProject(
-  folder: string,
+  files: FileSource,
   source: Source,
   commit: string | undefined,
-  effects: SyncEffects,
 ): Promise<ProjectPlanRead> {
   const { manifest } = source;
   const planned = planOwnedCopies({
     manifest,
     owned: source.owned,
     templatePackage: source.templatePackage,
-    projectFiles: await readProjectOwned(folder, manifest, effects),
-    projectPackage: await effects.readText(join(folder, manifest.package.path)),
+    projectFiles: await readProjectOwned(files, manifest),
+    projectPackage: await readProjectText(files, manifest.package.path),
     packageMode: source.packageMode,
   });
   if (planned.kind === 'problems') {
     return { kind: 'problem', message: planned.problems.join(' ') };
   }
-  const marker = markerProblem(await effects.readText(join(folder, MARKER_PATH)), commit);
+  const marker = markerProblem(await readProjectText(files, MARKER_PATH), commit);
   return {
     kind: 'plan',
     plan: {
@@ -601,37 +739,83 @@ function lockfilePath(manifest: Manifest): string {
   return join(dirname(manifest.package.path), 'bun.lock');
 }
 
-// Syncs one project to commit, or with commit undefined, reports its
-// differences. For this repository, a check also reports the template's copy
-// of the shared conventions when it differs from .meta's.
+// Syncs one project to commit, or with check, reports its differences.
 function syncProject(
   project: Project,
   source: Source,
-  commit: string | undefined,
+  check: boolean,
+  commit: string,
   places: SyncPlaces,
   effects: SyncEffects,
 ): Promise<ProjectResult> {
-  if (commit === undefined) {
-    return checkProject(project, source, effects);
+  if (check) {
+    return project.self
+      ? checkSelf(project, source, effects)
+      : checkOther(project, source, commit, effects);
   }
   return project.self
     ? syncSelf(project, source, commit, places, effects)
     : syncOther(project, source, commit, places, effects);
 }
 
-// Reports the project's differences, in its own checkout.
-async function checkProject(
+// Reports the differences of this repository in the checkout that runs, as
+// verify needs, with the template's copy of the shared conventions when it
+// differs from .meta's.
+async function checkSelf(
   project: Project,
   source: Source,
   effects: SyncEffects,
 ): Promise<ProjectResult> {
-  const read = await planProject(project.folder, source, undefined, effects);
+  const read = await planProject(checkoutFiles(project.folder, effects), source, undefined);
   if (read.kind === 'problem') {
     return { kind: 'failed', reason: read.message };
   }
-  const changes = [...(project.self ? source.templateShared.changes : []), ...read.plan.changes];
+  return reportCheck(project, [...source.templateShared.changes, ...read.plan.changes], effects);
+}
+
+// Reports the differences of another project as a sync would find them: on
+// its main branch's commit, with the same refusals as a sync.
+async function checkOther(
+  project: Project,
+  source: Source,
+  commit: string,
+  effects: SyncEffects,
+): Promise<ProjectResult> {
+  const base = await findBase(project, branchName(commit), effects);
+  if (base.kind === 'problem') {
+    return { kind: 'failed', reason: base.message };
+  }
+  const files = await branchFiles(project.folder, branchRef(base.base), effects);
+  if (files.kind === 'problem') {
+    return { kind: 'failed', reason: files.message };
+  }
+  const read = await planProject(files.files, source, undefined);
+  if (read.kind === 'problem') {
+    return { kind: 'failed', reason: read.message };
+  }
+  return reportCheck(project, read.plan.changes, effects);
+}
+
+function reportCheck(
+  project: Project,
+  changes: readonly OwnedChange[],
+  effects: SyncEffects,
+): ProjectResult {
   projectReportLines(project.name, changes, true).forEach(effects.out);
   return changes.length === 0 ? { kind: 'same' } : { kind: 'changed' };
+}
+
+// The main branch that the sync branch of a project starts from, or why there
+// is none, as syncBase decides from the project's branches.
+async function findBase(project: Project, branch: string, effects: SyncEffects): Promise<BaseRead> {
+  const refs = await effects.runStepCaptured({
+    name: 'git for-each-ref',
+    cwd: project.folder,
+    argv: ['git', 'for-each-ref', '--format=%(refname)', ...branchRefs(branch)],
+  });
+  return refs.problem === undefined
+    ? syncBase(refs.stdout, branch)
+    : { kind: 'problem', message: refs.problem };
 }
 
 // Syncs this repository in the checkout that runs, on its current branch,
@@ -644,7 +828,7 @@ async function syncSelf(
   places: SyncPlaces,
   effects: SyncEffects,
 ): Promise<ProjectResult> {
-  const read = await planProject(project.folder, source, commit, effects);
+  const read = await planProject(checkoutFiles(project.folder, effects), source, commit);
   if (read.kind === 'problem') {
     return { kind: 'failed', reason: read.message };
   }
@@ -658,18 +842,7 @@ async function syncSelf(
     return { kind: 'failed', reason: branch };
   }
   const touched = touchedPaths(planned, source.manifest);
-  const status = await effects.runStepCaptured({
-    name: 'git status',
-    cwd: project.folder,
-    argv: ['git', 'status', '--porcelain', '--untracked-files=all', '--ignored', '--', ...touched],
-  });
-  if (status.problem !== undefined) {
-    return { kind: 'failed', reason: status.problem };
-  }
-  const dirty = changesProblem(
-    status.stdout,
-    'It has uncommitted or ignored changes in the paths that sync writes',
-  );
+  const dirty = await selfDirtyProblem(project.folder, touched, effects);
   if (dirty !== undefined) {
     return { kind: 'failed', reason: dirty };
   }
@@ -694,15 +867,7 @@ async function syncOther(
   effects: SyncEffects,
 ): Promise<ProjectResult> {
   const branch = branchName(commit);
-  const refs = await effects.runStepCaptured({
-    name: 'git for-each-ref',
-    cwd: project.folder,
-    argv: ['git', 'for-each-ref', '--format=%(refname)', ...branchRefs(branch)],
-  });
-  if (refs.problem !== undefined) {
-    return { kind: 'failed', reason: refs.problem };
-  }
-  const base = syncBase(refs.stdout, branch);
+  const base = await findBase(project, branch, effects);
   if (base.kind === 'problem') {
     return { kind: 'failed', reason: base.message };
   }
@@ -711,7 +876,7 @@ async function syncOther(
   const added = await effects.runStepCaptured({
     name: 'git worktree add',
     cwd: project.folder,
-    argv: ['git', 'worktree', 'add', '--quiet', '--detach', worktree, base.base],
+    argv: ['git', 'worktree', 'add', '--quiet', '--detach', worktree, branchRef(base.base)],
   });
   if (added.problem !== undefined) {
     await effects.removeFolder(temporary);
@@ -719,7 +884,7 @@ async function syncOther(
   }
   let branchMade = false;
   try {
-    const read = await planProject(worktree, source, commit, effects);
+    const read = await planProject(checkoutFiles(worktree, effects), source, commit);
     if (read.kind === 'problem') {
       return failedAfter(read.message, await removeWorktree(project, worktree, temporary, effects));
     }
@@ -750,13 +915,13 @@ async function syncOther(
     if (failure !== undefined) {
       return {
         kind: 'failed',
-        reason: `${failure}. The synced files stay uncommitted in the worktree ${worktree}, on the branch ${branch}.`,
+        reason: `${failure}. The synced files stay uncommitted in the worktree ${worktree}, on the branch ${branch}. ${keptWorktreeNote(project)}`,
       };
     }
   } catch (error) {
     return {
       kind: 'failed',
-      reason: `${errorMessage(error)}. The worktree ${worktree} stays as it is${branchMade ? `, on the branch ${branch}` : ''}.`,
+      reason: `${errorMessage(error)}. The worktree ${worktree} stays as it is${branchMade ? `, on the branch ${branch}` : ''}. ${keptWorktreeNote(project)}`,
     };
   }
   const left = await removeWorktree(project, worktree, temporary, effects);
@@ -767,29 +932,39 @@ async function syncOther(
   return { kind: 'changed' };
 }
 
+// What to know about a worktree that a failed sync keeps in the system's
+// temporary folder.
+function keptWorktreeNote(project: Project): string {
+  return `Clearing the temporary folder loses its files; git worktree prune in ${project.folder} then removes the stale worktree entry.`;
+}
+
 // A failure, and when the worktree could not be removed after it, that too.
 function failedAfter(reason: string, left: string | undefined): ProjectResultFailed {
   return { kind: 'failed', reason: left === undefined ? reason : `${reason}. Then ${left}` };
 }
 
 // Removes the worktree of a project and its temporary folder. Returns what
-// went wrong, or undefined.
+// went wrong, also when it threw, or undefined.
 async function removeWorktree(
   project: Project,
   worktree: string,
   temporary: string,
   effects: SyncEffects,
 ): Promise<string | undefined> {
-  const removed = await effects.runStepCaptured({
-    name: 'git worktree remove',
-    cwd: project.folder,
-    argv: ['git', 'worktree', 'remove', '--force', worktree],
-  });
-  if (removed.problem !== undefined) {
-    return `could not remove the worktree ${worktree}: ${removed.problem}`;
+  try {
+    const removed = await effects.runStepCaptured({
+      name: 'git worktree remove',
+      cwd: project.folder,
+      argv: ['git', 'worktree', 'remove', '--force', worktree],
+    });
+    if (removed.problem !== undefined) {
+      return `could not remove the worktree ${worktree}: ${removed.problem}`;
+    }
+    await effects.removeFolder(temporary);
+    return undefined;
+  } catch (error) {
+    return `could not remove the worktree ${worktree}: ${errorMessage(error)}`;
   }
-  await effects.removeFolder(temporary);
-  return undefined;
 }
 
 // Writes the planned changes in folder, brings the lockfile in line when the

@@ -166,10 +166,29 @@ export interface BaseReadProblem extends BaseReadBase {
 // The branch that a project's sync branch starts from, or why there is none.
 export type BaseRead = BaseReadFound | BaseReadProblem;
 
+// The full name of a branch, which no tag of the same name can stand for.
+export function branchRef(name: string): string {
+  return `refs/heads/${name}`;
+}
+
 // The full names of the branches that a project's sync needs to know, for
 // `git for-each-ref`: its main branches and the sync branch.
 export function branchRefs(branch: string): string[] {
-  return [...MAIN_BRANCHES, branch].map((name) => `refs/heads/${name}`);
+  return [...MAIN_BRANCHES, branch].map(branchRef);
+}
+
+// The regular files of a tree that `git ls-tree -r -z` printed, by path, with
+// their permission bits as Git stores them: 0o755 for an executable file,
+// otherwise 0o644. Links and submodules are left out.
+export function parseTree(stdout: string): ReadonlyMap<string, number> {
+  const files = new Map<string, number>();
+  for (const entry of stdout.split('\0')) {
+    const match = /^(100644|100755) blob [0-9a-f]+\t(.+)$/s.exec(entry);
+    if (match?.[1] !== undefined && match[2] !== undefined) {
+      files.set(match[2], match[1] === '100755' ? 0o755 : 0o644);
+    }
+  }
+  return files;
 }
 
 // The branch that the sync branch starts from, given the full branch names

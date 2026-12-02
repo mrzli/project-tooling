@@ -74,10 +74,11 @@ This repository's own rules for its tools, beside the general ones in
     1. its main branch is the local `main` or `master`; it fails when it has
        both or neither, or when the branch
        `sync-project-tooling-<7-character commit>` exists already;
-    2. `git worktree add --detach` of the main branch in a new folder in the
-       system's temporary folder (`sync-<name>-<random>/<name>`), where the
-       sync is planned; with no change, the worktree is removed and no branch
-       is made;
+    2. `git worktree add --detach` of the main branch, by its full name
+       `refs/heads/<name>` so that no tag can stand for it, in a new folder
+       in the system's temporary folder (`sync-<name>-<random>/<name>`),
+       where the sync is planned; with no change, the worktree is removed
+       and no branch is made;
     3. `git switch -c` of the sync branch in the worktree; the link
        `tools/.links/mrzli-jslib` to the owner folder, which the worktree
        lacks; the files written; `bun install` in `tools/` when
@@ -87,7 +88,9 @@ This repository's own rules for its tools, beside the general ones in
        The branch stays in the project, for someone to merge.
 
     When a step of 3 fails or throws, the worktree stays with the synced
-    files uncommitted on the branch, and sync reports its path. A failure
+    files uncommitted on the branch, and sync reports its path. Clearing
+    the system's temporary folder loses those files, and `git worktree
+    prune` in the project then removes the stale worktree entry. A failure
     does not stop the other projects, and makes sync exit 1.
 
   - This repository is one of them (its main checkout in the list, or any
@@ -100,11 +103,16 @@ This repository's own rules for its tools, beside the general ones in
     the projects record that commit. Sync refuses that case when this
     repository is not among its projects.
   - `--check` writes nothing, runs only Git's reading steps and `arc
-    projects local`, reports the projects whose checkouts differ, and exits
-    1 when any differs. For this repository, the template's copy of the
-    shared conventions differing from `.meta`'s is a difference too, so
-    `verify` finds it. A marker that is only behind the template commit is
-    no difference; a missing or invalid one is.
+    projects local`, reports the projects that differ, and exits 1 when any
+    differs. It predicts a sync: for every other project it reads the files
+    committed on the main branch (`git ls-tree` and `git show`), not the
+    checkout, and fails the project that a sync would refuse (both main
+    branches or neither, or an existing sync branch). It does not need
+    `template/` to be committed. This repository is checked in the checkout
+    that runs, as `verify` needs, and there the template's copy of the
+    shared conventions differing from `.meta`'s is a difference too. A
+    marker that is only behind the template commit is no difference; a
+    missing or invalid one is.
   - Choice taken: `.meta`'s `libs sync` neither branches, verifies nor
     commits, so the worktree, the branch name and what a failed verify
     leaves behind are this repository's own.
@@ -118,7 +126,9 @@ This repository's own rules for its tools, beside the general ones in
   2. with `--check`, reports `pkg: old → new` and exits 1 when any is newer;
   3. otherwise, runs every check that can refuse the sync first: the
      projects, the template and `.meta`, `template/` committed and clean,
-     and this repository on a branch other than `main` or `master`;
+     this repository on a branch other than `main` or `master`, and no
+     uncommitted or ignored changes in the paths that this repository's sync
+     of the new pins would write;
   4. writes the new pins, regenerates `template/tools/bun.lock` with `bun
      install --lockfile-only` in a throwaway folder (the stand-in project
      name `template` stands for `{{name}}` while Bun runs, and goes back),

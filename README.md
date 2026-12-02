@@ -34,8 +34,9 @@ worktree in a temporary folder, on its own branch
 branch is left in the project for you to merge, and the worktree is removed.
 When a step fails, the worktree stays with the synced files uncommitted, and
 sync prints its path. This repository is a project too: it is synced on its
-current branch, never on `main` or `master`. `--check` writes nothing, and
-exits 1 when a project differs.
+current branch, never on `main` or `master`. `--check` writes nothing, checks
+each other project's main branch as a sync would, and exits 1 when a project
+differs.
 
 Run `bin/dev update-deps [--only <names>] [--check]` to move the template's
 pinned dev dependencies to the newest versions that its three-day

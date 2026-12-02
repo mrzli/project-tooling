@@ -42,6 +42,31 @@ export async function runStep(step: Step, environment: Environment): Promise<Pro
   return programEnd(status, child.signalCode);
 }
 
+// Reads a file of a commit in the Git repository at folder, as bytes. object
+// names it as <commit>:<path>. Throws when Git fails.
+export async function readCommittedFile(
+  folder: string,
+  object: string,
+  environment: Environment,
+): Promise<Uint8Array> {
+  const argv = ['git', 'show', '--no-textconv', object];
+  const child = Bun.spawn(argv, {
+    cwd: folder,
+    env: { ...environment },
+    stdin: 'ignore',
+    stdout: 'pipe',
+    stderr: 'inherit',
+  });
+  const [bytes, status] = await Promise.all([
+    new Response(child.stdout).arrayBuffer(),
+    child.exited,
+  ]);
+  if (status !== 0) {
+    throw new Error(`${argv.join(' ')} failed in ${folder} with exit status ${String(status)}`);
+  }
+  return new Uint8Array(bytes);
+}
+
 // Reads a text file, or returns undefined when it is missing.
 export async function readText(path: string): Promise<string | undefined> {
   try {

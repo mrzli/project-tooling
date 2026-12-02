@@ -50,7 +50,15 @@ function effectsOf(
           .filter((path) => path.startsWith(`${folder}/`))
           .map((path) => path.slice(folder.length + 1)),
       ),
-    runStepCaptured: () => Promise.resolve({ problem: undefined, stdout: '/repo/.git\n' }),
+    runStepCaptured: (step) =>
+      Promise.resolve({
+        problem: undefined,
+        stdout:
+          step.name === 'git log of the template'
+            ? '0123456789abcdef0123456789abcdef01234567\n'
+            : '/repo/.git\n',
+      }),
+    readCommittedFile: () => Promise.reject(new Error('not committed')),
     runStep: (step: Step) => {
       ran.push(step.name);
       return Promise.resolve(ends[step.name] ?? { status: 0, problem: undefined });

@@ -107,6 +107,10 @@ function worldOf(world: World) {
       return Promise.resolve();
     },
     withScratchFolder: (use) => use('/scratch'),
+    readCommittedFile: (folder, object) =>
+      Promise.resolve(
+        new TextEncoder().encode(files.get(`${folder}/${object.split(':')[1] ?? ''}`) ?? ''),
+      ),
     runStep: (step: Step) => {
       steps.push(`${step.cwd}: ${step.argv.join(' ')}`);
       return Promise.resolve({ status: 0, problem: undefined });
@@ -187,6 +191,22 @@ describe('run-update-deps', () => {
       expect(world.files.get('/repo/template/tools/package.json')).toBe(packageText);
       expect(world.steps.join('\n')).not.toContain('git commit');
       expect(world.shown.at(-1)).toContain('on its main branch master');
+    });
+
+    it("leaves the template as it is when this repository's sync would meet uncommitted changes", async () => {
+      const world = worldOf({
+        newest: '1.1.0',
+        stdout: { 'git status': ' M tools/bun.lock\n' },
+      });
+      expect(await runUpdateDeps(places, { only: undefined, check: false }, world.effects)).toBe(1);
+      expect(world.files.get('/repo/template/tools/package.json')).toBe(packageText);
+      expect(world.steps.join('\n')).not.toContain('git commit');
+      expect(world.steps).toContain(
+        'git status --porcelain --untracked-files=all --ignored -- tools/package.json tools/project-tooling.json tools/bun.lock',
+      );
+      expect(world.shown.join('\n')).toContain(
+        'This repository has uncommitted or ignored changes in the paths that sync writes',
+      );
     });
 
     it('leaves the template as it is when --only names an unknown project', async () => {

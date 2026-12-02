@@ -7,6 +7,7 @@ import {
   makeLink,
   makeTemporaryFolder,
   pathKind,
+  readCommittedFile,
   readTemplateFile,
   readText,
   removeFile,
@@ -54,6 +55,7 @@ export async function runDev(input: DevInput): Promise<number> {
     listFiles,
     pathKind,
     runStepCaptured: (step) => runStepCaptured(step, input.environment),
+    readCommittedFile: (folder, object) => readCommittedFile(folder, object, input.environment),
   };
   const result = await read(devProgram, input.words, input.width);
   switch (result.outcome) {

@@ -4,7 +4,7 @@ import type { Step } from './bootstrap';
 import { loadManifest, TEMPLATE_FOLDER } from './manifest';
 import {
   prepareSync,
-  selfBranchProblem,
+  selfSyncProblem,
   type SyncEffects,
   syncProjects,
   type SyncPlaces,
@@ -99,12 +99,12 @@ export async function runUpdateDeps(
     prepared.problems.forEach(effects.err);
     return prepared.exitCode;
   }
-  const branch = await selfBranchProblem(places.repositoryFolder, effects);
-  if (branch !== undefined) {
-    effects.err(branch);
+  const newPackage = withPins(packageText, changes.changes);
+  const self = await selfSyncProblem(places, prepared.prepared, fillName(newPackage), effects);
+  if (self !== undefined) {
+    effects.err(self);
     return 1;
   }
-  const newPackage = withPins(packageText, changes.changes);
   const newLock = await regenerateLock(newPackage, bunfigText, lockText, places, effects);
   if (newLock.kind === 'problem') {
     effects.err(`Could not update the template's ${lockfileName}: ${newLock.message}`);
