@@ -1,12 +1,7 @@
 // Copied from mrzli/project-tooling by its sync. Edit it there.
 import { describe, expect, it } from 'bun:test';
 
-import {
-  couldNotStart,
-  exitCodeOf,
-  programEnd,
-  signalName,
-} from '../../src/bootstrap/program-end';
+import { couldNotStart, exitCodeOf, programEnd, signalName } from '../../src/bootstrap/program-end';
 
 // Bun's signalCode is null when no signal ended the program.
 // oxlint-disable-next-line unicorn/no-null
