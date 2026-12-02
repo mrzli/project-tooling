@@ -29,6 +29,9 @@ async function run(words: readonly string[]) {
         errLines.push(line);
       },
     },
+    now: () => 0,
+    sendToParent: undefined,
+    ignoringInterrupts: (action) => action(),
   };
   const code = await runDev(input);
   return { code, written, outLines, errLines };

@@ -7,6 +7,7 @@ import {
   ensureNever,
   ensureToolPackages,
   findOwnerFolder,
+  ignoringInterrupts,
   installEffects,
   isRestarted,
   restartEnvironment,
@@ -49,6 +50,16 @@ const completeRequest = '__complete';
 // The width that the help and the usage wrap at when the output is not a
 // terminal.
 const defaultWidth = 80;
+
+// The channel to the bin/dev that started this one as its child with an IPC
+// channel. process.send is undefined when no process did, as Node documents.
+const send = process.send?.bind(process);
+const sendToParent =
+  send === undefined
+    ? undefined
+    : (message: unknown): void => {
+        send(message);
+      };
 
 const output: DevOutput = {
   write: (text) => {
@@ -109,15 +120,20 @@ async function main(words: readonly string[]): Promise<number> {
     interactive: process.stdin.isTTY ?? false,
     restart,
     output,
+    now: () => Date.now(),
+    sendToParent,
+    ignoringInterrupts: (action) => ignoringInterrupts(process, action),
   });
 }
 
 // Runs the words again in a new process, marked as the new one, and returns
-// its exit code.
+// its exit code. When this one has a parent channel, the new one gets its own,
+// whose messages go on to the parent.
 async function restartWith(words: readonly string[]): Promise<number> {
   const end = await runInherited(
     { name: 'the restart of bin/dev', cwd: workingFolder, argv: [...restart, ...words] },
     restartEnvironment(environment, projectFolder),
+    sendToParent,
   );
   switch (end.kind) {
     case 'ended': {
