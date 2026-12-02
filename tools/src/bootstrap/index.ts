@@ -4,10 +4,10 @@
 // packages, and starts again after an install. It imports nothing from the
 // tools' packages or from the project's code.
 export type { DevInput, DevOutput } from './dev-input';
-export { installEffects, runInherited, runStepCaptured } from './effects';
+export { installEffects, runInherited, runStepCaptured, startProgram } from './effects';
 export { ensureToolPackages } from './install';
 export { ensureNever } from './never';
 export { findOwnerFolder } from './owner-folder';
 export { couldNotStart, programEnd } from './program-end';
-export type { Environment, ProgramEnd, Step } from './steps';
+export type { Environment, NotStarted, ProgramEnd, StartFailure, Step } from './steps';
 export { isRestarted, restartEnvironment, startAction, withoutRestartMark } from './start';
