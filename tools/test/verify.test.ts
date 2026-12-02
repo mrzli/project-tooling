@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 
-import type { Step } from '../src/bootstrap';
-import { type ProgramEnd, runSteps, verifySteps } from '../src/verify';
+import type { ProgramEnd, Step } from '../src/bootstrap';
+import { runSteps, verifySteps } from '../src/verify';
 
 const project = '/p/project';
 

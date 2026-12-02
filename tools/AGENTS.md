@@ -7,22 +7,17 @@ below.
 
 ## Owned files
 
-These files are copied from `mrzli/project-tooling` by its sync, which
-overwrites them. Do not edit them here. Change them in `project-tooling` and
-sync:
+The template in `mrzli/project-tooling` owns some of these files: those
+that `project-tooling`'s `template/sync.json` lists as owned files and
+folders, and the `package.json` fields and entries it names. They include
+this file, `../bin/dev`, the configuration files, `src/dev.ts`,
+`src/bootstrap/` and `docs/conventions/shared/`. A sync from
+`project-tooling` overwrites them. Do not edit them here. Change them in
+`project-tooling` and sync.
 
-- `../bin/dev`
-- `AGENTS.md`, `.gitignore`, `.oxfmtrc.json`, `.oxlintrc.json`,
-  `bunfig.toml` and `tsconfig.json`
-- `src/dev.ts` and `test/dev.test.ts`
-- the folders `src/bootstrap/`, `test/bootstrap/` and
-  `docs/conventions/shared/`
-- in `package.json`: `private`, `type`, and the template's entries of
-  `scripts` and `devDependencies`
-
-Everything else is the project's own: `package.json`'s `name`, its
-`dependencies` and its other entries, `bun.lock`, the program in `src/`, its
-tests, and `docs/conventions/project.md`. `project-tooling.json` records the
+Everything else is the project's own, such as `package.json`'s `name` and
+`dependencies`, `bun.lock`, the program in `src/`, its tests, and
+`docs/conventions/project.md`. `project-tooling.json` records the
 `project-tooling` commit that the tools were set up or last synced from. Only
 `project-tooling` writes it.
 

@@ -19,7 +19,10 @@ type DevEffects = DevOutput & StepEffects;
 // shows the help or reports a usage error (exit code 2). Returns the exit
 // code. A bare bin/dev shows the full help as an error, with exit code 2.
 export async function runDev(input: DevInput): Promise<number> {
-  const effects: DevEffects = { ...input.output, runStep };
+  const effects: DevEffects = {
+    ...input.output,
+    runStep: (step) => runStep(step, input.environment),
+  };
   const result = await read(devProgram, input.words, input.width);
   switch (result.outcome) {
     case 'completion': {

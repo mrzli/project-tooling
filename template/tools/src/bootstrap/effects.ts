@@ -1,16 +1,21 @@
 // Copied from mrzli/project-tooling by its sync. Edit it there.
 import { lstat, mkdir, readFile, readlink, rm, symlink, writeFile } from 'node:fs/promises';
-import { constants } from 'node:os';
 import { dirname } from 'node:path';
 
 import type { InstallEffects } from './install';
-import type { Step, StepEnd } from './steps';
+import { couldNotStart, type EndSignal, programEnd } from './program-end';
+import type { Environment, InheritedEnd, Step, StepEnd } from './steps';
 
 // The real effects of the start-up. They use no packages of the tools' own, so
-// that bin/dev can run them before the packages are installed.
+// that bin/dev can run them before the packages are installed. Every program
+// runs in the environment it is given, never in this process's own.
 
-// The real effects of ensureToolPackages, with err for its messages.
-export function installEffects(err: (line: string) => void): InstallEffects {
+// The real effects of ensureToolPackages, with err for its messages, running
+// programs in environment.
+export function installEffects(
+  err: (line: string) => void,
+  environment: Environment,
+): InstallEffects {
   return {
     err,
     readText,
@@ -18,17 +23,18 @@ export function installEffects(err: (line: string) => void): InstallEffects {
     pathExists,
     readLink,
     replaceLink,
-    runStepToStderr,
+    runStepToStderr: (step) => runStepToStderr(step, environment),
   };
 }
 
-// Runs the step with its standard output returned and its standard error
-// output on the terminal's.
-export async function runStepCaptured(step: Step): Promise<StepEnd> {
+// Runs the step in environment, with its standard output returned and its
+// standard error output on the terminal's.
+export async function runStepCaptured(step: Step, environment: Environment): Promise<StepEnd> {
   let child: Bun.Subprocess<'ignore', 'pipe', 'inherit'>;
   try {
     child = Bun.spawn([...step.argv], {
       cwd: step.cwd,
+      env: { ...environment },
       stdin: 'ignore',
       stdout: 'pipe',
       stderr: 'inherit',
@@ -37,41 +43,26 @@ export async function runStepCaptured(step: Step): Promise<StepEnd> {
     return { problem: couldNotStart(step, error), stdout: '' };
   }
   const [stdout, status] = await Promise.all([new Response(child.stdout).text(), child.exited]);
-  return ended(step, exitCode(status, child.signalCode), stdout);
+  return ended(step, status, child.signalCode, stdout);
 }
 
-// Runs a program with the terminal's input and output, in the environment
-// given, and returns its exit code, as exitCode gives it.
-export async function runInherited(
-  argv: readonly [string, ...string[]],
-  environment: Readonly<Record<string, string | undefined>>,
-): Promise<number> {
-  const child = Bun.spawn([...argv], {
-    env: { ...environment },
-    stdin: 'inherit',
-    stdout: 'inherit',
-    stderr: 'inherit',
-  });
-  const status = await child.exited;
-  return exitCode(status, child.signalCode);
-}
-
-// The exit code of a program that ended with status, or that the signal
-// ended: 128 plus the signal's number, as in a shell.
-export function exitCode(status: number, signal: NodeJS.Signals | number | null): number {
-  if (signal === null) {
-    return status;
+// Runs the step in environment, with the terminal's input and output.
+export async function runInherited(step: Step, environment: Environment): Promise<InheritedEnd> {
+  let child: Bun.Subprocess<'inherit', 'inherit', 'inherit'>;
+  try {
+    child = Bun.spawn([...step.argv], {
+      cwd: step.cwd,
+      env: { ...environment },
+      stdin: 'inherit',
+      stdout: 'inherit',
+      stderr: 'inherit',
+    });
+  } catch (error) {
+    return { kind: 'not-started', problem: couldNotStart(step, error) };
   }
-  return signalBase + (typeof signal === 'number' ? signal : constants.signals[signal]);
+  const status = await child.exited;
+  return { kind: 'ended', exitCode: programEnd(status, child.signalCode).status };
 }
-
-// What went wrong when a step's program could not be started, such as a
-// program that is not installed.
-export function couldNotStart(step: Step, error: unknown): string {
-  return `could not start ${step.argv[0]} for ${step.name}: ${String(error)}`;
-}
-
-const signalBase = 128;
 
 async function readText(path: string): Promise<string | undefined> {
   try {
@@ -115,13 +106,14 @@ async function replaceLink(path: string, target: string): Promise<void> {
   await symlink(target, path);
 }
 
-// Runs the step with its standard output on the terminal's standard error
-// output (file descriptor 2).
-async function runStepToStderr(step: Step): Promise<StepEnd> {
+// Runs the step in environment, with its standard output on the terminal's
+// standard error output (file descriptor 2).
+async function runStepToStderr(step: Step, environment: Environment): Promise<StepEnd> {
   let child: Bun.Subprocess<'ignore', number, 'inherit'>;
   try {
     child = Bun.spawn([...step.argv], {
       cwd: step.cwd,
+      env: { ...environment },
       stdin: 'ignore',
       stdout: 2,
       stderr: 'inherit',
@@ -130,13 +122,15 @@ async function runStepToStderr(step: Step): Promise<StepEnd> {
     return { problem: couldNotStart(step, error), stdout: '' };
   }
   const status = await child.exited;
-  return ended(step, exitCode(status, child.signalCode), '');
+  return ended(step, status, child.signalCode, '');
 }
 
-function ended(step: Step, status: number, stdout: string): StepEnd {
-  return status === 0
-    ? { problem: undefined, stdout }
-    : { problem: `${step.name} failed (exit status ${status})`, stdout };
+function ended(step: Step, status: number, signal: EndSignal, stdout: string): StepEnd {
+  const { problem } = programEnd(status, signal);
+  return {
+    problem: problem === undefined ? undefined : `${step.name} failed (${problem})`,
+    stdout,
+  };
 }
 
 function hasCode(error: unknown, code: string): boolean {

@@ -9,11 +9,11 @@ import {
   findOwnerFolder,
   installEffects,
   isRestarted,
-  RESTART_VARIABLE,
   restartEnvironment,
   runInherited,
   runStepCaptured,
   startAction,
+  withoutRestartMark,
 } from './bootstrap';
 
 // The project's one command: bin/dev <command>. This is the only module that
@@ -28,18 +28,19 @@ import {
 // imported only after that.
 const projectFolder = resolve(dirname(import.meta.path), '../..');
 
-// The words that start this script again with the same Bun and its options.
-const restart: readonly [string, ...string[]] = [
-  process.execPath,
-  ...process.execArgv,
-  import.meta.path,
-];
+// The Bun that runs this script.
+const bun = process.execPath;
 
-// Whether this process is the new one that an install started. The mark is
-// then removed from the environment, so that the programs that the commands
-// run, such as another bin/dev of this project, do not inherit it.
+// The words that start this script again with the same Bun and its options.
+const restart: readonly [string, ...string[]] = [bun, ...process.execArgv, import.meta.path];
+
+const workingFolder = process.cwd();
+
+// Whether this process is the new one that an install started, and the
+// environment without that mark, in which every program runs but the new
+// process, so that none inherits the mark.
 const restarted = isRestarted(process.env, projectFolder);
-delete process.env[RESTART_VARIABLE];
+const environment = withoutRestartMark(process.env);
 
 // The first word of Archon's completion request, which the shell's completion
 // sends on Tab. run-dev.ts answers it.
@@ -62,7 +63,7 @@ const output: DevOutput = {
 };
 
 async function main(words: readonly string[]): Promise<number> {
-  const owner = await findOwnerFolder(projectFolder, runStepCaptured);
+  const owner = await findOwnerFolder(projectFolder, (step) => runStepCaptured(step, environment));
   if (owner.kind === 'problem') {
     output.err(`bin/dev: ${owner.message}`);
     return 1;
@@ -74,8 +75,8 @@ async function main(words: readonly string[]): Promise<number> {
     const installed = await ensureToolPackages(
       join(projectFolder, 'tools'),
       owner.path,
-      process.execPath,
-      installEffects(output.err),
+      bun,
+      installEffects(output.err, environment),
     );
     const action = startAction(installed, restarted);
     switch (action.kind) {
@@ -83,7 +84,7 @@ async function main(words: readonly string[]): Promise<number> {
         break;
       }
       case 'restart': {
-        return runInherited([...restart, ...words], restartEnvironment(process.env, projectFolder));
+        return restartWith(words);
       }
       case 'fail': {
         output.err(`bin/dev: ${action.problem}`);
@@ -100,15 +101,36 @@ async function main(words: readonly string[]): Promise<number> {
     width: process.stdout.columns ?? defaultWidth,
     projectFolder,
     ownerFolder: owner.path,
-    workingFolder: process.cwd(),
-    environment: process.env,
-    bun: process.execPath,
+    workingFolder,
+    environment,
+    bun,
     // isTTY is undefined when the standard input is no terminal, though its
     // type says boolean.
     interactive: process.stdin.isTTY ?? false,
     restart,
     output,
   });
+}
+
+// Runs the words again in a new process, marked as the new one, and returns
+// its exit code.
+async function restartWith(words: readonly string[]): Promise<number> {
+  const end = await runInherited(
+    { name: 'the restart of bin/dev', cwd: workingFolder, argv: [...restart, ...words] },
+    restartEnvironment(environment, projectFolder),
+  );
+  switch (end.kind) {
+    case 'ended': {
+      return end.exitCode;
+    }
+    case 'not-started': {
+      output.err(`bin/dev: ${end.problem}`);
+      return 1;
+    }
+    default: {
+      return ensureNever(end);
+    }
+  }
 }
 
 process.exitCode = await main(process.argv.slice(2));

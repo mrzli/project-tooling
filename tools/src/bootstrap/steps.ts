@@ -1,6 +1,9 @@
 // Copied from mrzli/project-tooling by its sync. Edit it there.
-// The programs that the start-up and the commands run, and how the start-up's
-// ended. Types only.
+// The programs that the start-up and the commands run, and how they ended.
+// Types only.
+
+// An environment to run programs in.
+export type Environment = Readonly<Record<string, string | undefined>>;
 
 // A program to run, without a shell: what it is called in a message, where it
 // runs and its words, the program first.
@@ -10,9 +13,42 @@ export interface Step {
   readonly argv: readonly [string, ...string[]];
 }
 
-// How a step ended: what went wrong, or undefined when it succeeded, and what
-// it printed on its standard output.
+// How a program ended.
+export interface ProgramEnd {
+  // Its exit code: 128 plus the signal's number when a signal ended it, or 1
+  // when it could not be started.
+  readonly status: number;
+  // What went wrong, such as "exit status 2" or "ended by signal SIGTERM", or
+  // undefined when it succeeded.
+  readonly problem: string | undefined;
+}
+
+// How a step of the start-up ended: what went wrong, or undefined when it
+// succeeded, and what it printed on its standard output.
 export interface StepEnd {
   readonly problem: string | undefined;
   readonly stdout: string;
 }
+
+export const INHERITED_END_KINDS = ['ended', 'not-started'] as const;
+export type InheritedEndKind = (typeof INHERITED_END_KINDS)[number];
+
+export interface InheritedEndBase {
+  readonly kind: InheritedEndKind;
+}
+
+// The program ran with the terminal's output, so it has shown its own
+// problems, and ended with the exit code.
+export interface InheritedEndEnded extends InheritedEndBase {
+  readonly kind: 'ended';
+  readonly exitCode: number;
+}
+
+// The program could not be started, for the reason in problem.
+export interface InheritedEndNotStarted extends InheritedEndBase {
+  readonly kind: 'not-started';
+  readonly problem: string;
+}
+
+// How a program that ran with the terminal's input and output ended.
+export type InheritedEnd = InheritedEndEnded | InheritedEndNotStarted;

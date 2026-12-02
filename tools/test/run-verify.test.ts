@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 
-import type { Step } from '../src/bootstrap';
+import type { ProgramEnd, Step } from '../src/bootstrap';
 import { runVerify, type VerifyEffects } from '../src/run-verify';
-import type { ProgramEnd } from '../src/verify';
 
 const repository = '/repo';
 

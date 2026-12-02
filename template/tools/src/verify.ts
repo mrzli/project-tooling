@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 
-import type { Step } from './bootstrap';
+import type { ProgramEnd, Step } from './bootstrap';
 
 // The policy of bin/dev verify: the programs it runs, in order. The policy is
 // pure, and runSteps runs steps through the effects it is given: effects.ts
@@ -9,15 +9,6 @@ import type { Step } from './bootstrap';
 // The export condition through which the tools read the linked libraries'
 // TypeScript source, which bun test needs as bin/dev does.
 const sourceCondition = '@mrzli-jslib/source';
-
-// How a program ended.
-export interface ProgramEnd {
-  // Its exit status: 128 plus the number of the signal that ended it, or 1
-  // when it could not be started.
-  readonly status: number;
-  // What went wrong, or undefined when it succeeded.
-  readonly problem: string | undefined;
-}
 
 // What running steps uses of the outside world.
 export interface StepEffects {

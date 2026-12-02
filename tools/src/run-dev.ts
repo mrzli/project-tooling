@@ -29,7 +29,7 @@ type DevEffects = VerifyEffects & { readonly write: (text: string) => void };
 export async function runDev(input: DevInput): Promise<number> {
   const effects: DevEffects = {
     ...input.output,
-    runStep,
+    runStep: (step) => runStep(step, input.environment),
     readText,
     writeText,
     copyFile: copyFileWithFolders,

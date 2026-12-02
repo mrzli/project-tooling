@@ -1,6 +1,7 @@
 // Copied from mrzli/project-tooling by its sync. Edit it there.
 // What src/dev.ts passes to the project's runDev in src/run-dev.ts. Types
 // only.
+import type { Environment } from './steps';
 
 // Writing to the terminal, which every command needs.
 export interface DevOutput {
@@ -26,8 +27,9 @@ export interface DevInput {
   readonly ownerFolder: string;
   // The folder bin/dev started in, for relative paths in the arguments.
   readonly workingFolder: string;
-  // The environment, without the mark of a restart after an install.
-  readonly environment: Readonly<Record<string, string | undefined>>;
+  // The environment, without the mark of a restart after an install. Pass it
+  // as the environment of every program that a command runs.
+  readonly environment: Environment;
   // The path of the Bun that runs bin/dev, for the programs that need Bun,
   // so that they use the same version.
   readonly bun: string;

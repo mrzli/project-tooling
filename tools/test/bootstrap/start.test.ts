@@ -6,6 +6,7 @@ import {
   RESTART_VARIABLE,
   restartEnvironment,
   startAction,
+  withoutRestartMark,
 } from '../../src/bootstrap/start';
 
 const project = '/p/mrzli/project';
@@ -40,6 +41,14 @@ describe('start', () => {
         HOME: '/h',
         [RESTART_VARIABLE]: project,
       });
+    });
+  });
+
+  describe('withoutRestartMark()', () => {
+    it('removes the mark and keeps the rest', () => {
+      const marked = restartEnvironment({ HOME: '/h' }, project);
+      expect(withoutRestartMark(marked)).toEqual({ HOME: '/h' });
+      expect(withoutRestartMark({ HOME: '/h' })).toEqual({ HOME: '/h' });
     });
   });
 

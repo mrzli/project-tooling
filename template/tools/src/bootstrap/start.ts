@@ -1,6 +1,7 @@
 // Copied from mrzli/project-tooling by its sync. Edit it there.
 import type { Installed } from './install';
 import { ensureNever } from './never';
+import type { Environment } from './steps';
 
 // What bin/dev does after the install check. Bun does not always find
 // packages that were installed after the process started, so after an install
@@ -65,17 +66,19 @@ export function startAction(installed: Installed, restarted: boolean): StartActi
 
 // Whether the environment marks this process as the new one that an install
 // in projectFolder started.
-export function isRestarted(
-  environment: Readonly<Record<string, string | undefined>>,
-  projectFolder: string,
-): boolean {
+export function isRestarted(environment: Environment, projectFolder: string): boolean {
   return environment[RESTART_VARIABLE] === projectFolder;
 }
 
-// The environment of the new process: this one's, with the mark.
-export function restartEnvironment(
-  environment: Readonly<Record<string, string | undefined>>,
-  projectFolder: string,
-): Readonly<Record<string, string | undefined>> {
+// The environment of the new process: the environment, with the mark.
+export function restartEnvironment(environment: Environment, projectFolder: string): Environment {
   return { ...environment, [RESTART_VARIABLE]: projectFolder };
+}
+
+// The environment without the mark, for every program that bin/dev runs
+// other than the new process, so that no program inherits the mark, such as
+// another bin/dev of this project that a command runs.
+export function withoutRestartMark(environment: Environment): Environment {
+  const { [RESTART_VARIABLE]: _mark, ...rest } = environment;
+  return rest;
 }
