@@ -18,4 +18,9 @@ not a library", from `.meta` (2026-12-02).
 - Footprint: those two template files, their copies under `tools/`,
   `tools/project-tooling.json`.
 - Depends on: none.
-- Status: in progress.
+- Status: integrated.
+- Commits: 674d75f, 5afa3a7.
+- Times: fork 0.6 min, review about 1 min; about 5 min from start to
+  integration.
+- Measurements: fork on the session's model; Opus review found nothing;
+  first run of the checks passed.
