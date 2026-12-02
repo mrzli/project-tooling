@@ -38,7 +38,8 @@ This repository's own rules for its tools, beside the general ones in
   their permissions, so `bin/dev` stays executable), fills `{{name}}` with
   the target's folder name, writes `tools/project-tooling.json` with this
   repository's `HEAD`, and runs the target's `bin/dev verify`, whose
-  start-up installs from the lockfile first. It exits with verify's status and commits nothing.
+  start-up installs from the lockfile first. It exits with verify's status
+  and commits nothing.
 
 ## Changing an owned file
 
