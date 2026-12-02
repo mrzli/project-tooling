@@ -14,7 +14,7 @@ const manifest = JSON.stringify({
 });
 
 interface World {
-  // Files in the template, by absolute path.
+  // Files in the template, by absolute path. Each has the mode 0o755.
   readonly files?: Readonly<Record<string, string>>;
   // Paths that exist, by absolute path, with their kind.
   readonly kinds?: Readonly<Record<string, PathKind>>;
@@ -27,6 +27,8 @@ interface World {
 
 const TEMPLATE_FILES: Readonly<Record<string, string>> = {
   '/repo/template/sync.json': manifest,
+  '/repo/template/bin/dev': 'dev',
+  '/repo/template/tools/src/bootstrap/index.ts': 'index',
   '/repo/template/tools/package.json': '{ "name": "{{name}}-tooling" }',
 };
 
@@ -57,8 +59,12 @@ function worldOf(world: World = {}) {
       done.push(`write ${path}: ${content}`);
       return Promise.resolve();
     },
-    copyFile: (from, to) => {
-      done.push(`copy ${from} ${to}`);
+    readTemplateFile: (path) => {
+      const content = files[path];
+      return Promise.resolve(content === undefined ? undefined : { content, mode: 0o755 });
+    },
+    writeFile: (path, content, mode) => {
+      done.push(`write ${path} ${mode.toString(8)}: ${content}`);
       return Promise.resolve();
     },
     listFiles: (folder) =>
@@ -85,9 +91,9 @@ describe('run-init', () => {
       const world = worldOf();
       expect(await runInit('/repo', '/work', 'my-app', world.effects)).toBe(0);
       expect(world.done).toEqual([
-        'copy /repo/template/bin/dev /work/my-app/bin/dev',
-        'copy /repo/template/tools/src/bootstrap/index.ts /work/my-app/tools/src/bootstrap/index.ts',
-        'write /work/my-app/tools/package.json: { "name": "my-app-tooling" }',
+        'write /work/my-app/bin/dev 755: dev',
+        'write /work/my-app/tools/src/bootstrap/index.ts 755: index',
+        'write /work/my-app/tools/package.json 755: { "name": "my-app-tooling" }',
         `write /work/my-app/tools/project-tooling.json: { "commit": "${COMMIT}" }\n`,
         'run /work/my-app: /work/my-app/bin/dev verify',
       ]);

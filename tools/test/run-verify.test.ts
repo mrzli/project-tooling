@@ -21,8 +21,11 @@ function effectsOf(
       shown.push(`err: ${line}`);
     },
     readText: (path) => Promise.resolve(files[path]),
-    writeText: () => Promise.resolve(),
-    copyFile: () => Promise.resolve(),
+    readTemplateFile: (path) => {
+      const content = files[path];
+      return Promise.resolve(content === undefined ? undefined : { content, mode: 0o644 });
+    },
+    writeFile: () => Promise.resolve(),
     removeFolder: () => Promise.resolve(),
     makeLink: () => Promise.resolve(),
     listFiles: (folder) =>

@@ -4,7 +4,6 @@ import type { ProgramEnd, Step } from './bootstrap';
 import type { PathKind } from './effects';
 import {
   changesProblem,
-  leftoverPlaceholder,
   MARKER_PATH,
   markerText,
   parseCommit,
@@ -13,7 +12,7 @@ import {
   targetProblems,
 } from './init';
 import { loadManifest, TEMPLATE_FOLDER } from './manifest';
-import { copiedFiles, fillPlaceholders, listFolderFiles } from './template-copy';
+import { type ProjectFilesEffects, readProjectFiles, writeProjectFiles } from './project-files';
 
 // bin/dev init <path>: sets up the template's tooling in an existing Git
 // repository. It copies the template's owned and starting files, fills in the
@@ -22,17 +21,14 @@ import { copiedFiles, fillPlaceholders, listFolderFiles } from './template-copy'
 // lockfile first. It commits nothing.
 
 // What init uses of the outside world.
-export interface InitEffects {
+export interface InitEffects extends ProjectFilesEffects {
   readonly out: (line: string) => void;
   readonly err: (line: string) => void;
   readonly readText: (path: string) => Promise<string | undefined>;
   // Writes a file, with the folders it needs.
   readonly writeText: (path: string, content: string) => Promise<void>;
-  // Copies a file with its mode, with the folders it needs.
-  readonly copyFile: (from: string, to: string) => Promise<void>;
-  // The paths of the files below a folder, relative to it, or none when the
-  // folder is missing.
-  readonly listFiles: (folder: string) => Promise<readonly string[]>;
+  // Writes a file with its permission bits, with the folders it needs.
+  readonly writeFile: (path: string, content: string, mode: number) => Promise<void>;
   // What is at a path, following links.
   readonly pathKind: (path: string) => Promise<PathKind>;
   // Runs a step and returns its standard output, with its problem when it
@@ -71,9 +67,16 @@ export async function runInit(
     return refuse(effects, problems);
   }
 
-  const templateFolder = join(repositoryFolder, TEMPLATE_FOLDER);
-  const folderFiles = await listFolderFiles(templateFolder, manifest, effects.listFiles);
-  const files = copiedFiles(manifest, folderFiles);
+  const planned = await readProjectFiles(
+    join(repositoryFolder, TEMPLATE_FOLDER),
+    manifest,
+    targetName(target),
+    effects,
+  );
+  if (planned.kind === 'problems') {
+    return refuse(effects, planned.problems);
+  }
+  const { files } = planned;
 
   const templateStatus = await effects.runStepCaptured({
     name: 'git status of the template',
@@ -125,33 +128,7 @@ export async function runInit(
     return refuse(effects, [targetChanges]);
   }
 
-  const filled = new Map<string, string>();
-  for (const { path, fill } of files) {
-    if (!fill) {
-      continue;
-    }
-    const text = await effects.readText(join(templateFolder, path));
-    if (text === undefined) {
-      return refuse(effects, [`${TEMPLATE_FOLDER}/${path} is missing`]);
-    }
-    const result = fillPlaceholders(text, targetName(target));
-    const leftover = leftoverPlaceholder(result);
-    if (leftover !== undefined) {
-      return refuse(effects, [
-        `${TEMPLATE_FOLDER}/${path} has an unknown placeholder: ${leftover}`,
-      ]);
-    }
-    filled.set(path, result);
-  }
-
-  for (const { path } of files) {
-    const text = filled.get(path);
-    if (text === undefined) {
-      await effects.copyFile(join(templateFolder, path), join(target, path));
-    } else {
-      await effects.writeText(join(target, path), text);
-    }
-  }
+  await writeProjectFiles(target, files, effects.writeFile);
   await effects.writeText(join(target, MARKER_PATH), markerText(commit));
   effects.out(`Copied ${String(written.length)} files of the template at ${commit} to ${target}.`);
 

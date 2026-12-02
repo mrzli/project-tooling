@@ -2,7 +2,6 @@ import { describe, expect, it } from 'bun:test';
 
 import {
   changesProblem,
-  leftoverPlaceholder,
   markerText,
   parseCommit,
   targetName,
@@ -92,16 +91,6 @@ describe('init', () => {
   describe('markerText()', () => {
     it('is the commit in the marker file format', () => {
       expect(markerText(COMMIT)).toBe(`{ "commit": "${COMMIT}" }\n`);
-    });
-  });
-
-  describe('leftoverPlaceholder()', () => {
-    it('finds a placeholder that is left', () => {
-      expect(leftoverPlaceholder('a {{other}} b')).toBe('{{other}}');
-    });
-
-    it('is undefined for a text without one', () => {
-      expect(leftoverPlaceholder('{ "name": "app-tooling" }')).toBeUndefined();
     });
   });
 });

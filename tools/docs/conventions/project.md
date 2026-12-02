@@ -15,7 +15,8 @@ This repository's own rules for its tools, beside the general ones in
   3. the template's own verify, in a new project copied from the template
      into `.scratch/temp/template-check/owner/project/`, beside a link
      `.scratch/temp/template-check/mrzli-jslib` to the owner folder, as
-     `init` would set it up.
+     `init` would set it up. It plans the copy as `init` does, so it fails
+     where `init` would refuse the template.
 
   It stops at the first that fails and exits with its status. A later `sync
   --check` on this repository replaces the owned-copies check.
@@ -23,6 +24,8 @@ This repository's own rules for its tools, beside the general ones in
 - `bin/dev init <path>` sets up the template's tooling in the existing Git
   repository at `<path>`. It refuses, and writes nothing, when:
   - the manifest is missing or invalid;
+  - a file that the manifest lists is missing from the template, or a
+    starting file holds a placeholder other than `{{name}}`;
   - the path is not an existing folder, its name cannot be part of a package
     name (lowercase letters, digits, dots, hyphens, underscores), it has no
     `.git`, or it has `bin/dev` or `tools/` already;
@@ -31,10 +34,10 @@ This repository's own rules for its tools, beside the general ones in
     commit init records would not describe what it copies.
 
   Otherwise it copies the manifest's owned and starting files (keeping
-  `bin/dev` executable), fills `{{name}}` with the target's folder name,
-  writes `tools/project-tooling.json` with this repository's `HEAD`, and runs
-  the target's `bin/dev verify`, whose start-up installs from the lockfile
-  first. It exits with verify's status and commits nothing.
+  their permissions, so `bin/dev` stays executable), fills `{{name}}` with
+  the target's folder name, writes `tools/project-tooling.json` with this
+  repository's `HEAD`, and runs the target's `bin/dev verify`, whose
+  start-up installs from the lockfile first. It exits with verify's status and commits nothing.
 
 ## Changing an owned file
 
@@ -52,6 +55,8 @@ copy check, so run `bin/dev verify` after changing it.
 - `src/init.ts`: the policy of `init`: the target checks, the marker text.
 - `src/run-init.ts`: the order of `init`'s steps.
 - `src/manifest.ts`: reading `template/sync.json`.
+- `src/project-files.ts`: the files a new project gets from the template,
+  which `init` and the template copy both write.
 - `src/owned-copies.ts`: the owned-copies check.
 - `src/template-copy.ts`: the template's verify in a copy.
 - `src/effects.ts`: the real effects that `runDev` passes to the commands.

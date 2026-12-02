@@ -77,9 +77,3 @@ export function parseCommit(stdout: string): string | undefined {
 export function markerText(commit: string): string {
   return `{ "commit": "${commit}" }\n`;
 }
-
-// The first placeholder, such as {{name}}, that a filled-in text still holds,
-// or undefined when it holds none.
-export function leftoverPlaceholder(text: string): string | undefined {
-  return /\{\{[^{}]*\}\}/.exec(text)?.[0];
-}

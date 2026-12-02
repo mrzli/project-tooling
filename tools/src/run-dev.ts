@@ -3,13 +3,14 @@ import { read, type Values } from '@mrzli-jslib/cli';
 import { type DevInput, ensureNever, runStepCaptured } from './bootstrap';
 import { devProgram } from './commands';
 import {
-  copyFileWithFolders,
   listFiles,
   makeLink,
   pathKind,
+  readTemplateFile,
   readText,
   removeFolder,
   runStep,
+  writeFileWithMode,
   writeText,
 } from './effects';
 import { runInit, type InitEffects } from './run-init';
@@ -34,7 +35,8 @@ export async function runDev(input: DevInput): Promise<number> {
     runStep: (step) => runStep(step, input.environment),
     readText,
     writeText,
-    copyFile: copyFileWithFolders,
+    readTemplateFile,
+    writeFile: writeFileWithMode,
     removeFolder,
     makeLink,
     listFiles,

@@ -1,4 +1,4 @@
-import { copyFile, mkdir, readdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, readdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { dirname, join, relative } from 'node:path';
 
 import {
@@ -8,6 +8,7 @@ import {
   programEnd,
   type Step,
 } from './bootstrap';
+import type { TemplateFile } from './project-files';
 
 // The real effects of the commands, which run-dev.ts passes to their policy.
 
@@ -48,10 +49,29 @@ export async function writeText(path: string, content: string): Promise<void> {
   await writeFile(path, content);
 }
 
-// Copies a file with its mode, with the folders it needs.
-export async function copyFileWithFolders(from: string, to: string): Promise<void> {
-  await mkdir(dirname(to), { recursive: true });
-  await copyFile(from, to);
+// The bits of a file's mode that are its permissions, such as 0o755.
+const permissionBits = 0o777;
+
+// Reads a text file with its permission bits, or returns undefined when it is
+// missing.
+export async function readTemplateFile(path: string): Promise<TemplateFile | undefined> {
+  const content = await readText(path);
+  return content === undefined
+    ? undefined
+    : { content, mode: (await stat(path)).mode & permissionBits };
+}
+
+// Writes a file with its permission bits, with the folders it needs. It sets
+// the bits after writing, because writeFile's mode applies only to a new file
+// and the process's umask reduces it.
+export async function writeFileWithMode(
+  path: string,
+  content: string,
+  mode: number,
+): Promise<void> {
+  await mkdir(dirname(path), { recursive: true });
+  await writeFile(path, content);
+  await chmod(path, mode);
 }
 
 // Removes a folder with its contents, if it is there.
