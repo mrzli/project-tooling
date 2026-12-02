@@ -68,8 +68,15 @@ Work branch: `template`. The main branch is `master` (no commits yet).
 - Footprint: `tools/src/`, `tools/test/`, `tools/AGENTS.md` or project docs,
   README.
 - Depends on: 1.
-- Status: in progress.
-- Times: started 03:56.
+- Status: integrated.
+- Commits: b69de44 to e271a30 (9 commits).
+- Times: started 03:56, integrated about 04:40 (about 45 min); implementer
+  5.5 min, Opus fixes 3.5 and 1.8 min, reviews 0.9 and 0.3 min.
+- Measurements: Sonnet, no restarts or takeovers; its own Opus review 1
+  major, 3 minor, 2 nits; the major fixed on Opus; review of the fixes 1
+  major (bytes, not text), 1 minor, 2 nits, fixed on Opus; last review 1 nit
+  (applied as suggested); first run of the checks failed (format, lint,
+  types); about 126k tokens.
 
 ### 3. `bin/dev sync` and `bin/dev update-deps`
 
@@ -87,4 +94,5 @@ Work branch: `template`. The main branch is `master` (no commits yet).
 - Model: Sonnet.
 - Footprint: `tools/src/`, `tools/test/`, `template/`, docs.
 - Depends on: 2.
-- Status: agreed.
+- Status: in progress.
+- Times: started 04:41.
