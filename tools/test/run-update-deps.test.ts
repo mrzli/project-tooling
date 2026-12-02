@@ -38,12 +38,13 @@ function worldOf(world: World) {
     ['/repo/template/tools/package.json', packageText],
     ['/repo/template/tools/bunfig.toml', 'bunfig'],
     ['/repo/template/tools/bun.lock', lockText],
+    ['/p/proj/tools/project-tooling.json', '{}'],
   ]);
   const shown: string[] = [];
   const steps: string[] = [];
   const stdout: Readonly<Record<string, string>> = {
     'git rev-parse HEAD': `${COMMIT}\n`,
-    'arc projects local': '',
+    'arc projects local': '/p/proj\n',
     ...world.stdout,
   };
   const effects: UpdateDepsEffects = {
@@ -126,6 +127,13 @@ describe('run-update-deps', () => {
       expect(world.shown.at(-1)).toContain('uncommitted or ignored files under template/');
     });
 
+    it('leaves the template as it is when --only names an unknown project', async () => {
+      const world = worldOf({ newest: '1.1.0' });
+      expect(await runUpdateDeps(places, { only: ['other'], check: false }, world.effects)).toBe(2);
+      expect(world.files.get('/repo/template/tools/package.json')).toBe(packageText);
+      expect(world.steps.join('\n')).not.toContain('git commit');
+    });
+
     it('writes the package.json and the lockfile with the placeholder, commits them, and syncs', async () => {
       const world = worldOf({ newest: '1.1.0' });
       await runUpdateDeps(places, { only: ['proj'], check: false }, world.effects);
@@ -143,7 +151,7 @@ describe('run-update-deps', () => {
         world.steps.some((step) => step.startsWith('git commit --quiet -m Update the template')),
       ).toBe(true);
       // The sync of the projects follows the commit.
-      expect(world.steps.indexOf('arc projects local')).toBeGreaterThan(
+      expect(world.steps.lastIndexOf('arc projects local')).toBeGreaterThan(
         world.steps.findIndex((step) => step.startsWith('git commit')),
       );
     });

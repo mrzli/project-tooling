@@ -2,7 +2,7 @@ import { dirname, join } from 'node:path';
 
 import type { Step } from './bootstrap';
 import { loadManifest, TEMPLATE_FOLDER } from './manifest';
-import { runSync, type SyncEffects, type SyncPlaces } from './run-sync';
+import { findProjects, runSync, type SyncEffects, type SyncPlaces } from './run-sync';
 import { readTemplateCommit } from './template-commit';
 import {
   depsCommitMessage,
@@ -89,6 +89,17 @@ export async function runUpdateDeps(
   }
   if (args.check) {
     return 1;
+  }
+  // Find the projects before the template changes, so that a wrong --only
+  // leaves it as it is.
+  const projects = await findProjects(
+    places,
+    { paths: [], only: args.only, check: false },
+    effects,
+  );
+  if (projects.kind === 'problem') {
+    effects.err(projects.message);
+    return projects.exitCode;
   }
   const clean = await readTemplateCommit(places.repositoryFolder, 'update-deps', effects);
   if (clean.kind === 'problem') {

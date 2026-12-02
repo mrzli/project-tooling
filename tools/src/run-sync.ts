@@ -204,14 +204,14 @@ interface ProjectsFoundProblem extends ProjectsFoundBase {
   readonly exitCode: number;
 }
 
-type ProjectsFound = ProjectsFoundProjects | ProjectsFoundProblem;
+export type ProjectsFound = ProjectsFoundProjects | ProjectsFoundProblem;
 
 // The usage exit code, as @mrzli-jslib/cli uses it.
 const usageExitCode = 2;
 
 // The projects to sync: the explicit paths, or the local repositories that arc
 // finds with the marker file, limited by args.only.
-async function findProjects(
+export async function findProjects(
   places: SyncPlaces,
   args: SyncArgs,
   effects: SyncEffects,
