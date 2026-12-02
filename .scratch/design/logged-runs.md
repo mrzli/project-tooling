@@ -40,8 +40,14 @@ Read at trading-app `c9d4e6b` and trading-lab `17106ca`, `tools/src/run-log.ts` 
   - The pure parts: `logFileName`, `logsToRemove`, `tail`, and the failure message.
 - Merged behavior:
   - Messages carry their stream (trading-app's shape).
-  - `--full` is supported. A project that wants it declares a `--full` flag on its logged
-    commands and passes its value. A project that doesn't passes false.
+  - `--full` is supported, added by the template: the project says once whether its
+    logged commands offer `--full`, and `withLoggedRuns(program, loggedCommands, { full })`
+    in `logged-runs/` returns the program's declaration with a `--full` flag added to
+    each listed command (typed, so `Values<>` sees it). Projects never declare `--full`
+    per command. This module may import `@mrzli-jslib/cli`'s types, since only
+    `run-dev.ts` and `commands.ts` use it, after the install. The cost, which the owner
+    accepted: the shared code adds an option to the project's declarations, and a
+    project can't offer `--full` on only some of its logged commands.
   - A failure reports the status and the last 20 lines of standard error (trading-lab's).
   - Stop signals: SIGINT is ignored (the terminal already sends it to the child, as in
     trading-lab), and SIGTERM and SIGHUP are passed on to the child (as in trading-app),
@@ -52,8 +58,7 @@ Read at trading-app `c9d4e6b` and trading-lab `17106ca`, `tools/src/run-log.ts` 
   `runLogged`. Every project declares them this way, trading-app too, which stops
   deriving its list from the commands that declare `fullOption`: one way to declare a
   logged command, and whether a command is logged stays separate from whether it
-  offers `--full`. A `--full` flag on a command that isn't logged does nothing, so a
-  project that offers it keeps the two in step, such as with a test.
+  offers `--full`, which the template adds (above).
 - Parts stay trading-lab's own, on top of the shared `tail`. Only trading-lab has
   them, and trading-app's verify reports its steps differently. Revisit when a second
   project wants them.
