@@ -1,3 +1,5 @@
+import { join } from 'node:path';
+
 // The template's manifest, template/sync.json: which of the template's files a
 // project gets, and which of them the template keeps owning.
 
@@ -88,6 +90,22 @@ export function readManifest(text: string): ManifestRead {
     kind: 'manifest',
     manifest: { files, folders, package: { path, fields, objects }, starting },
   };
+}
+
+// Reads the manifest from the template in repositoryFolder, with the path in
+// the message of a problem.
+export async function loadManifest(
+  repositoryFolder: string,
+  readText: (path: string) => Promise<string | undefined>,
+): Promise<ManifestRead> {
+  const text = await readText(join(repositoryFolder, TEMPLATE_FOLDER, MANIFEST_FILE));
+  if (text === undefined) {
+    return { kind: 'problem', message: `${TEMPLATE_FOLDER}/${MANIFEST_FILE} is missing` };
+  }
+  const read = readManifest(text);
+  return read.kind === 'problem'
+    ? { kind: 'problem', message: `${TEMPLATE_FOLDER}/${read.message}` }
+    : read;
 }
 
 // Whether a value is an object that is not an array.

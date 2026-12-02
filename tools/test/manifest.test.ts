@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 
-import { readManifest } from '../src/manifest';
+import { loadManifest, readManifest } from '../src/manifest';
 
 const valid = {
   files: ['bin/dev'],
@@ -64,5 +64,27 @@ describe('manifest', () => {
         expect(readManifest(input)).toEqual({ kind: 'problem', message: expected });
       });
     }
+  });
+
+  describe('loadManifest()', () => {
+    it('reads the manifest from the template folder', async () => {
+      const readText = (path: string): Promise<string | undefined> =>
+        Promise.resolve(path === '/repo/template/sync.json' ? JSON.stringify(valid) : undefined);
+      expect(await loadManifest('/repo', readText)).toEqual({ kind: 'manifest', manifest: valid });
+    });
+
+    it('reports a missing file with its path', async () => {
+      expect(await loadManifest('/repo', () => Promise.resolve(undefined))).toEqual({
+        kind: 'problem',
+        message: 'template/sync.json is missing',
+      });
+    });
+
+    it('reports a problem in the text with the path', async () => {
+      expect(await loadManifest('/repo', () => Promise.resolve('['))).toEqual({
+        kind: 'problem',
+        message: 'template/sync.json is not valid JSON',
+      });
+    });
   });
 });

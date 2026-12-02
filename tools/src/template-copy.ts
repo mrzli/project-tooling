@@ -61,12 +61,8 @@ export async function checkTemplateCopy(
   const project = join(base, copyOwner, copyName);
   await effects.removeFolder(base);
   await effects.makeLink(join(base, 'mrzli-jslib'), ownerFolder);
-  const folderFiles = await Promise.all(
-    manifest.folders.map(async (folder) =>
-      (await effects.listFiles(join(templateFolder, folder))).map((file) => join(folder, file)),
-    ),
-  );
-  for (const { path, fill } of copiedFiles(manifest, folderFiles.flat())) {
+  const folderFiles = await listFolderFiles(templateFolder, manifest, effects.listFiles);
+  for (const { path, fill } of copiedFiles(manifest, folderFiles)) {
     if (fill) {
       const text = await effects.readText(join(templateFolder, path));
       if (text === undefined) {
@@ -91,6 +87,21 @@ export async function checkTemplateCopy(
     }
   }
   return 0;
+}
+
+// The paths, relative to the template, of the files in the manifest's owned
+// folders, folder by folder.
+export async function listFolderFiles(
+  templateFolder: string,
+  manifest: Manifest,
+  listFiles: (folder: string) => Promise<readonly string[]>,
+): Promise<string[]> {
+  const perFolder = await Promise.all(
+    manifest.folders.map(async (folder) =>
+      (await listFiles(join(templateFolder, folder))).map((file) => join(folder, file)),
+    ),
+  );
+  return perFolder.flat();
 }
 
 // The files that a new project gets: the owned files, the files of the owned

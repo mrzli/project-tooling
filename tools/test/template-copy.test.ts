@@ -6,6 +6,7 @@ import {
   checkTemplateCopy,
   copiedFiles,
   fillPlaceholders,
+  listFolderFiles,
   type TemplateCopyEffects,
 } from '../src/template-copy';
 
@@ -68,6 +69,17 @@ describe('template-copy', () => {
         { path: 'bin/dev', fill: false },
         { path: 'tools/src/bootstrap/index.ts', fill: false },
         { path: 'tools/package.json', fill: true },
+      ]);
+    });
+  });
+
+  describe('listFolderFiles()', () => {
+    it('lists the files of the owned folders with their folder', async () => {
+      const listFiles = (folder: string): Promise<readonly string[]> =>
+        Promise.resolve(folder === '/repo/template/tools/src/bootstrap' ? ['a.ts', 'x/b.ts'] : []);
+      expect(await listFolderFiles('/repo/template', manifest, listFiles)).toEqual([
+        'tools/src/bootstrap/a.ts',
+        'tools/src/bootstrap/x/b.ts',
       ]);
     });
   });

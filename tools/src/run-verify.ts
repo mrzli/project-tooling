@@ -1,6 +1,4 @@
-import { join } from 'node:path';
-
-import { MANIFEST_FILE, readManifest, TEMPLATE_FOLDER } from './manifest';
+import { loadManifest } from './manifest';
 import { checkOwnedCopies, type OwnedCopiesEffects } from './owned-copies';
 import { checkTemplateCopy, type TemplateCopyEffects } from './template-copy';
 import { runSteps, type StepEffects, verifySteps } from './verify';
@@ -21,15 +19,9 @@ export async function runVerify(
   effects: VerifyEffects,
 ): Promise<number> {
   effects.out('== owned copies');
-  const manifestPath = join(repositoryFolder, TEMPLATE_FOLDER, MANIFEST_FILE);
-  const manifestText = await effects.readText(manifestPath);
-  if (manifestText === undefined) {
-    effects.err(`owned copies failed: ${TEMPLATE_FOLDER}/${MANIFEST_FILE} is missing`);
-    return 1;
-  }
-  const read = readManifest(manifestText);
+  const read = await loadManifest(repositoryFolder, effects.readText);
   if (read.kind === 'problem') {
-    effects.err(`owned copies failed: ${TEMPLATE_FOLDER}/${read.message}`);
+    effects.err(`owned copies failed: ${read.message}`);
     return 1;
   }
   const problems = await checkOwnedCopies(repositoryFolder, read.manifest, effects);
