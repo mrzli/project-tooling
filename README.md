@@ -16,9 +16,15 @@ Run `bin/dev init <path>` to set the template up in an existing Git
 repository: it copies the template's files, fills in the project's name,
 records the newest commit of this repository that changed `template/` in
 `tools/project-tooling.json`, installs the packages and runs the new
-project's `bin/dev verify`. It commits nothing,
-and refuses a repository that has `bin/dev` or `tools/`, or uncommitted
-changes in the paths it writes.
+project's `bin/dev verify`. It commits nothing, and refuses a repository that
+has `bin/dev` or `tools/`, or uncommitted changes in the paths it writes.
+
+A project with its own Oxlint or oxfmt configuration at its root must leave
+`tools/` out of it, whether it is set up with `init` or moved onto the
+template by hand. The owned `tools/.oxlintrc.json` is type-aware, and an
+Oxlint run from the root fails on a type-aware configuration nested in
+`tools/`. The tools' `bin/dev verify` lints and formats `tools/` itself, with
+the owned configurations.
 
 Run `bin/dev sync [paths...] [--only <names>] [--check]` to bring the
 template's later changes into the projects that use it. It finds them through
