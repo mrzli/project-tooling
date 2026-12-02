@@ -36,8 +36,9 @@ This repository's own rules for its tools, beside the general ones in
   - this repository has uncommitted or ignored files under `template/`,
     because the commit init records would not describe what it copies.
 
-  Otherwise it copies the manifest's owned and starting files (keeping
-  their permissions, so `bin/dev` stays executable), fills `{{name}}` with
+  Otherwise it copies the manifest's owned and starting files (with their
+  modes as Git stores them, 0o644 or 0o755, so `bin/dev` stays executable),
+  fills `{{name}}` with
   the target's folder name, writes `tools/project-tooling.json` with the
   template commit (below), and runs the target's `bin/dev verify`, whose
   start-up installs from the lockfile first. It exits with verify's status
@@ -56,7 +57,9 @@ This repository's own rules for its tools, beside the general ones in
     folders (and removes the files of those folders that the template
     lacks), and the owned fields and entries of `tools/package.json`, merged
     into the project's own as `.meta`'s `libs sync` merges them. Files are
-    compared and copied as bytes with their permission bits. The template's
+    compared and copied as bytes with their modes as Git stores them: 0o755
+    when any execute bit is set, otherwise 0o644, so the umask makes no
+    difference. The template's
     `tools/docs/conventions/shared/` is not the source of that folder:
     `.meta`'s `templates/library/docs/conventions/shared/` is, found in the
     owner folder, and sync fails with a message when it is missing. It never
@@ -105,7 +108,8 @@ This repository's own rules for its tools, beside the general ones in
   - `--check` writes nothing, runs only Git's reading steps and `arc
     projects local`, reports the projects that differ, and exits 1 when any
     differs. It predicts a sync: for every other project it reads the files
-    committed on the main branch (`git ls-tree` and `git show`), not the
+    committed on the main branch (`git ls-tree`, and `git cat-file
+    --filters`, which converts them as a checkout would), not the
     checkout, and fails the project that a sync would refuse (both main
     branches or neither, or an existing sync branch). It does not need
     `template/` to be committed. This repository is checked in the checkout

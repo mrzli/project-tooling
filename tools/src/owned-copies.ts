@@ -1,6 +1,6 @@
 import { MANIFEST_FILE, type Manifest, TEMPLATE_FOLDER } from './manifest';
 import { mergePackage } from './merge';
-import type { TemplateFile } from './project-files';
+import { normalMode, type TemplateFile } from './project-files';
 
 // The comparison of a project's owned copies with the template: what a sync
 // must write or remove to make the project's owned files, owned folders and
@@ -96,7 +96,10 @@ export function planFileCopies(
     if (found === undefined) {
       changes.push({ kind: 'add', path, parts: [] });
       writes.push({ path, ...file });
-    } else if (!equalBytes(found.bytes, file.bytes) || found.mode !== file.mode) {
+    } else if (
+      !equalBytes(found.bytes, file.bytes) ||
+      normalMode(found.mode) !== normalMode(file.mode)
+    ) {
       const parts = equalBytes(found.bytes, file.bytes) ? ['mode'] : [];
       changes.push({ kind: 'update', path, parts });
       writes.push({ path, ...file });

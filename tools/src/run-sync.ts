@@ -11,7 +11,12 @@ import {
   planFileCopies,
   planOwnedCopies,
 } from './owned-copies';
-import { type ProjectFilesEffects, readProjectFiles, type TemplateFile } from './project-files';
+import {
+  fillPlaceholders,
+  type ProjectFilesEffects,
+  readProjectFiles,
+  type TemplateFile,
+} from './project-files';
 import {
   type BaseRead,
   branchName,
@@ -88,6 +93,17 @@ export interface SyncEffects extends ProjectFilesEffects, TemplateCommitEffects 
   readonly pathKind: (path: string) => Promise<PathKind>;
   // Runs a step with its output on the terminal.
   readonly runStep: (step: Step) => Promise<ProgramEnd>;
+}
+
+// The project name that fills the template's placeholders in what every
+// project is synced to. They sit only in what each project owns, such as its
+// package name, so the name it fills in never reaches a project.
+const sourceName = 'project';
+
+// The template's package.json text as every project is synced to it, with
+// the placeholders filled in.
+export function sourcePackage(text: string): string {
+  return fillPlaceholders(text, sourceName);
 }
 
 // What sync takes from the process, which src/dev.ts read.
@@ -506,7 +522,7 @@ async function readSource(
       problems: [`${TEMPLATE_FOLDER}/sync.json does not list the folder ${SHARED_CONVENTIONS}`],
     };
   }
-  const planned = await readProjectFiles(templateFolder, manifest, 'project', effects);
+  const planned = await readProjectFiles(templateFolder, manifest, sourceName, effects);
   if (planned.kind === 'problems') {
     return { kind: 'problems', problems: planned.problems };
   }

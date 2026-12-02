@@ -10,7 +10,22 @@ import { type Manifest, TEMPLATE_FOLDER } from './manifest';
 // The placeholder in the starting files for the project's name.
 const namePlaceholder = '{{name}}';
 
-// A file of the template: its bytes and its permission bits, such as 0o755.
+// The mode of a file as Git stores it, which keeps only whether the file is
+// executable: 0o755 when any execute bit of mode is set, otherwise 0o644. Every
+// mode that is read goes through it, so that the template, a checkout, a
+// worktree and a committed tree agree whatever the umask.
+export function normalMode(mode: number): number {
+  return (mode & 0o111) === 0 ? 0o644 : 0o755;
+}
+
+// The text of a starting file with the placeholders filled in for the
+// project named name.
+export function fillPlaceholders(text: string, name: string): string {
+  return text.replaceAll(namePlaceholder, name);
+}
+
+// A file of the template: its bytes and its mode, 0o644 or 0o755, as
+// normalMode gives it.
 export interface TemplateFile {
   readonly bytes: Uint8Array;
   readonly mode: number;
@@ -99,7 +114,7 @@ export function planProjectFiles(input: ProjectFilesInput): ProjectFiles {
       problems.push(`${TEMPLATE_FOLDER}/${path} is not UTF-8 text`);
       continue;
     }
-    const content = text.replaceAll(namePlaceholder, name);
+    const content = fillPlaceholders(text, name);
     const leftover = leftoverPlaceholder(content);
     if (leftover === undefined) {
       files.push({ path, bytes: new TextEncoder().encode(content), mode: file.mode });

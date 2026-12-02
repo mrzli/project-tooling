@@ -156,6 +156,15 @@ describe('owned-copies', () => {
   });
 
   describe('planFileCopies()', () => {
+    it('compares modes as Git stores them: only whether a file is executable', () => {
+      const file = (mode: number) => new Map([['a.md', { bytes: bytesOf('a'), mode }]]);
+      expect(planFileCopies(file(0o664), file(0o644)).changes).toEqual([]);
+      expect(planFileCopies(file(0o775), file(0o755)).changes).toEqual([]);
+      expect(planFileCopies(file(0o755), file(0o644)).changes).toEqual([
+        { kind: 'update', path: 'a.md', parts: ['mode'] },
+      ]);
+    });
+
     it('adds, updates and removes files to make the present ones equal the wanted ones', () => {
       const wanted = new Map([
         ['a.md', { bytes: bytesOf('a'), mode: 0o644 }],

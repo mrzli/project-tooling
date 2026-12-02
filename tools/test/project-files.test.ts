@@ -2,6 +2,8 @@ import { describe, expect, it } from 'bun:test';
 
 import type { Manifest } from '../src/manifest';
 import {
+  fillPlaceholders,
+  normalMode,
   planProjectFiles,
   type ProjectFilesEffects,
   readProjectFiles,
@@ -130,6 +132,23 @@ describe('project-files', () => {
         },
       );
       expect(written).toEqual(['/work/app/bin/dev dev 755']);
+    });
+  });
+
+  describe('normalMode()', () => {
+    it('keeps only whether any execute bit is set', () => {
+      expect(normalMode(0o100644)).toBe(0o644);
+      expect(normalMode(0o664)).toBe(0o644);
+      expect(normalMode(0o600)).toBe(0o644);
+      expect(normalMode(0o100755)).toBe(0o755);
+      expect(normalMode(0o775)).toBe(0o755);
+      expect(normalMode(0o744)).toBe(0o755);
+    });
+  });
+
+  describe('fillPlaceholders()', () => {
+    it('fills every name placeholder', () => {
+      expect(fillPlaceholders('{{name}}-tooling {{name}}', 'app')).toBe('app-tooling app');
     });
   });
 });

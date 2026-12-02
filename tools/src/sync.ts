@@ -1,6 +1,7 @@
 import { basename } from 'node:path';
 
 import type { OwnedChange } from './owned-copies';
+import { normalMode } from './project-files';
 import { MARKER_PATH, type MarkerProblem } from './template-commit';
 
 // The policy of bin/dev sync, as .meta's libs sync has it: which projects it
@@ -178,14 +179,13 @@ export function branchRefs(branch: string): string[] {
 }
 
 // The regular files of a tree that `git ls-tree -r -z` printed, by path, with
-// their permission bits as Git stores them: 0o755 for an executable file,
-// otherwise 0o644. Links and submodules are left out.
+// their modes as normalMode gives them. Links and submodules are left out.
 export function parseTree(stdout: string): ReadonlyMap<string, number> {
   const files = new Map<string, number>();
   for (const entry of stdout.split('\0')) {
     const match = /^(100644|100755) blob [0-9a-f]+\t(.+)$/s.exec(entry);
     if (match?.[1] !== undefined && match[2] !== undefined) {
-      files.set(match[2], match[1] === '100755' ? 0o755 : 0o644);
+      files.set(match[2], normalMode(Number.parseInt(match[1], 8)));
     }
   }
   return files;

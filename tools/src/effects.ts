@@ -19,7 +19,7 @@ import {
   programEnd,
   type Step,
 } from './bootstrap';
-import type { TemplateFile } from './project-files';
+import { normalMode, type TemplateFile } from './project-files';
 
 // The real effects of the commands, which run-dev.ts passes to their policy.
 
@@ -42,14 +42,15 @@ export async function runStep(step: Step, environment: Environment): Promise<Pro
   return programEnd(status, child.signalCode);
 }
 
-// Reads a file of a commit in the Git repository at folder, as bytes. object
-// names it as <commit>:<path>. Throws when Git fails.
+// Reads a file of a commit in the Git repository at folder, as bytes, with the
+// filters and line-ending conversion that a checkout applies. object names it
+// as <commit>:<path>. Throws when Git fails.
 export async function readCommittedFile(
   folder: string,
   object: string,
   environment: Environment,
 ): Promise<Uint8Array> {
-  const argv = ['git', 'show', '--no-textconv', object];
+  const argv = ['git', 'cat-file', '--filters', object];
   const child = Bun.spawn(argv, {
     cwd: folder,
     env: { ...environment },
@@ -85,9 +86,6 @@ export async function writeText(path: string, content: string): Promise<void> {
   await writeFile(path, content);
 }
 
-// The bits of a file's mode that are its permissions, such as 0o755.
-const permissionBits = 0o777;
-
 // Reads a file's bytes, or returns undefined when it is missing.
 async function readBytes(path: string): Promise<Uint8Array | undefined> {
   try {
@@ -100,13 +98,11 @@ async function readBytes(path: string): Promise<Uint8Array | undefined> {
   }
 }
 
-// Reads a file's bytes with its permission bits, or returns undefined when it
-// is missing.
+// Reads a file's bytes with its mode as Git stores it, or returns undefined
+// when it is missing.
 export async function readTemplateFile(path: string): Promise<TemplateFile | undefined> {
   const bytes = await readBytes(path);
-  return bytes === undefined
-    ? undefined
-    : { bytes, mode: (await stat(path)).mode & permissionBits };
+  return bytes === undefined ? undefined : { bytes, mode: normalMode((await stat(path)).mode) };
 }
 
 // Writes a file with its permission bits, with the folders it needs. It sets

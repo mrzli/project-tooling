@@ -5,6 +5,7 @@ import { loadManifest, TEMPLATE_FOLDER } from './manifest';
 import {
   prepareSync,
   selfSyncProblem,
+  sourcePackage,
   type SyncEffects,
   syncProjects,
   type SyncPlaces,
@@ -100,7 +101,7 @@ export async function runUpdateDeps(
     return prepared.exitCode;
   }
   const newPackage = withPins(packageText, changes.changes);
-  const self = await selfSyncProblem(places, prepared.prepared, fillName(newPackage), effects);
+  const self = await selfSyncProblem(places, prepared.prepared, sourcePackage(newPackage), effects);
   if (self !== undefined) {
     effects.err(self);
     return 1;
