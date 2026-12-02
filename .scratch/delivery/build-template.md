@@ -94,5 +94,12 @@ Work branch: `template`. The main branch is `master` (no commits yet).
 - Model: Sonnet.
 - Footprint: `tools/src/`, `tools/test/`, `template/`, docs.
 - Depends on: 2.
-- Status: in progress.
-- Times: started 04:41.
+- Status: integrated.
+- Commits: d293286 to 3397ed8 (11 commits).
+- Times: started 04:41, integrated about 06:05 (about 85 min); implementer
+  16.5 min, Opus fix rounds 10.8, 4.1 and 1 min, reviews 1.5, 1 and 0.3 min.
+- Measurements: Sonnet, no restarts or takeovers; its own Opus review 2
+  major, 4 minor, 2 nits; the majors and minors fixed on Opus (three
+  rounds: 3 minor and 2 nits, then 1 minor and 2 nits, then 2 nits, the
+  last applied as suggested or as the comment alternative); first run of
+  the checks failed (format, lint); about 258k tokens.
