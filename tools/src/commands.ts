@@ -14,6 +14,26 @@ const verify = {
   arguments: { kind: 'positionals', positionals: [] },
 } as const satisfies Command;
 
+const init = {
+  name: 'init',
+  summary: "Set up the template's tooling in an existing Git repository",
+  description:
+    "Set up bin/dev and tools/ from the template in this repository in the Git repository at <path>, which must be an existing folder with a .git, with neither bin/dev nor tools/, and with no uncommitted changes in the paths init writes. The folder name is the project's name: lowercase letters, digits, dots, hyphens and underscores. Refuses, and writes nothing, when this repository has uncommitted changes under template/.\n\n" +
+    "Copies the template's owned and starting files, fills in the project's name, writes tools/project-tooling.json with this repository's commit, then runs the new project's bin/dev verify, which installs the packages from the lockfile first, and exits with its status. Commits nothing in the project.",
+  options: {},
+  arguments: {
+    kind: 'positionals',
+    positionals: [
+      {
+        name: 'path',
+        description: 'The project, an existing Git repository.',
+        value: { kind: 'text' },
+        required: true,
+      },
+    ],
+  },
+} as const satisfies Command;
+
 export const devProgram = {
   name: 'bin/dev',
   summary: "The project's commands",
@@ -24,7 +44,7 @@ export const devProgram = {
     kind: 'subcommands',
     placeholder: 'command',
     heading: 'Commands',
-    commands: [verify],
+    commands: [verify, init],
   },
 } as const satisfies Command;
 

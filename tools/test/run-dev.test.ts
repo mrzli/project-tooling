@@ -42,6 +42,7 @@ describe('run-dev', () => {
       expect(actual.outLines).toEqual([]);
       expect(actual.errLines.join('\n')).toContain('Usage: bin/dev');
       expect(actual.errLines.join('\n')).toContain('verify');
+      expect(actual.errLines.join('\n')).toContain('init');
     });
 
     it('shows the help on the standard output with exit code 0 for --help', async () => {
@@ -58,7 +59,12 @@ describe('run-dev', () => {
 
     it('writes the completion as it is', async () => {
       const actual = await run(['__complete', 've']);
-      expect(actual).toEqual({ code: 0, written: ['words\nverify\n'], outLines: [], errLines: [] });
+      expect(actual).toEqual({
+        code: 0,
+        written: ['words\nverify\n'],
+        outLines: [],
+        errLines: [],
+      });
     });
   });
 });

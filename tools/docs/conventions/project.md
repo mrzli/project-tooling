@@ -20,6 +20,22 @@ This repository's own rules for its tools, beside the general ones in
   It stops at the first that fails and exits with its status. A later `sync
   --check` on this repository replaces the owned-copies check.
 
+- `bin/dev init <path>` sets up the template's tooling in the existing Git
+  repository at `<path>`. It refuses, and writes nothing, when:
+  - the manifest is missing or invalid;
+  - the path is not an existing folder, its name cannot be part of a package
+    name (lowercase letters, digits, dots, hyphens, underscores), it has no
+    `.git`, or it has `bin/dev` or `tools/` already;
+  - the target has uncommitted changes in the paths init would write;
+  - this repository has uncommitted changes under `template/`, because the
+    commit init records would not describe what it copies.
+
+  Otherwise it copies the manifest's owned and starting files (keeping
+  `bin/dev` executable), fills `{{name}}` with the target's folder name,
+  writes `tools/project-tooling.json` with this repository's `HEAD`, and runs
+  the target's `bin/dev verify`, whose start-up installs from the lockfile
+  first. It exits with verify's status and commits nothing.
+
 ## Changing an owned file
 
 Change it in `template/` and copy it here, or the owned-copies check fails.
@@ -33,6 +49,8 @@ copy check, so run `bin/dev verify` after changing it.
 - `src/run-verify.ts`: the order of `verify`'s checks.
 - `src/verify.ts`: the steps that the template's verify also runs, and
   running steps.
+- `src/init.ts`: the policy of `init`: the target checks, the marker text.
+- `src/run-init.ts`: the order of `init`'s steps.
 - `src/manifest.ts`: reading `template/sync.json`.
 - `src/owned-copies.ts`: the owned-copies check.
 - `src/template-copy.ts`: the template's verify in a copy.

@@ -1,4 +1,4 @@
-import { copyFile, mkdir, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { dirname, join, relative } from 'node:path';
 
 import {
@@ -8,6 +8,7 @@ import {
   programEnd,
   type Step,
 } from './bootstrap';
+import type { PathKind } from './init';
 
 // The real effects of the commands, which run-dev.ts passes to their policy.
 
@@ -77,6 +78,18 @@ export async function listFiles(folder: string): Promise<readonly string[]> {
   } catch (error) {
     if (hasCode(error, 'ENOENT')) {
       return [];
+    }
+    throw error;
+  }
+}
+
+// What is at the path, following links: a folder, something else, or nothing.
+export async function pathKind(path: string): Promise<PathKind> {
+  try {
+    return (await stat(path)).isDirectory() ? 'folder' : 'other';
+  } catch (error) {
+    if (hasCode(error, 'ENOENT')) {
+      return 'missing';
     }
     throw error;
   }

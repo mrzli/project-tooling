@@ -1,16 +1,18 @@
 import { read, type Values } from '@mrzli-jslib/cli';
 
-import { type DevInput, ensureNever } from './bootstrap';
+import { type DevInput, ensureNever, runStepCaptured } from './bootstrap';
 import { devProgram } from './commands';
 import {
   copyFileWithFolders,
   listFiles,
   makeLink,
+  pathKind,
   readText,
   removeFolder,
   runStep,
   writeText,
 } from './effects';
+import { runInit, type InitEffects } from './run-init';
 import { runVerify, type VerifyEffects } from './run-verify';
 
 // bin/dev's words, read by the declaration in commands.ts, and each command
@@ -21,7 +23,7 @@ import { runVerify, type VerifyEffects } from './run-verify';
 type Given = Values<typeof devProgram>['subcommand'];
 
 // What the commands use of the outside world.
-type DevEffects = VerifyEffects & { readonly write: (text: string) => void };
+type DevEffects = VerifyEffects & InitEffects & { readonly write: (text: string) => void };
 
 // Reads the words and runs the command they name, or answers the completion,
 // shows the help or reports a usage error (exit code 2). Returns the exit
@@ -36,6 +38,8 @@ export async function runDev(input: DevInput): Promise<number> {
     removeFolder,
     makeLink,
     listFiles,
+    pathKind,
+    runStepCaptured: (step) => runStepCaptured(step, input.environment),
   };
   const result = await read(devProgram, input.words, input.width);
   switch (result.outcome) {
@@ -65,8 +69,11 @@ function runCommand(given: Given, input: DevInput, effects: DevEffects): Promise
     case 'verify': {
       return runVerify(input.projectFolder, input.ownerFolder, input.bun, effects);
     }
+    case 'init': {
+      return runInit(input.projectFolder, input.workingFolder, given.positionals.path, effects);
+    }
     default: {
-      return ensureNever(given.name);
+      return ensureNever(given);
     }
   }
 }

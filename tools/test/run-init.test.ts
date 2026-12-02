@@ -1,0 +1,153 @@
+import { describe, expect, it } from 'bun:test';
+
+import type { ProgramEnd, Step } from '../src/bootstrap';
+import type { PathKind } from '../src/init';
+import { type InitEffects, runInit } from '../src/run-init';
+
+const COMMIT = '0123456789abcdef0123456789abcdef01234567';
+
+const manifest = JSON.stringify({
+  files: ['bin/dev'],
+  folders: ['tools/src/bootstrap'],
+  package: { path: 'tools/package.json', fields: [], objects: [] },
+  starting: ['tools/package.json'],
+});
+
+interface World {
+  // Files in the template, by absolute path.
+  readonly files?: Readonly<Record<string, string>>;
+  // Paths that exist, by absolute path, with their kind.
+  readonly kinds?: Readonly<Record<string, PathKind>>;
+  // The standard output of the captured steps, by step name.
+  readonly stdout?: Readonly<Record<string, string>>;
+  readonly verify?: ProgramEnd;
+}
+
+const TEMPLATE_FILES: Readonly<Record<string, string>> = {
+  '/repo/template/sync.json': manifest,
+  '/repo/template/tools/package.json': '{ "name": "{{name}}-tooling" }',
+};
+
+const TARGET_KINDS: Readonly<Record<string, PathKind>> = {
+  '/work/my-app': 'folder',
+  '/work/my-app/.git': 'folder',
+};
+
+function worldOf(world: World = {}) {
+  const done: string[] = [];
+  const shown: string[] = [];
+  const files = world.files ?? TEMPLATE_FILES;
+  const kinds = world.kinds ?? TARGET_KINDS;
+  const stdout: Readonly<Record<string, string>> = {
+    'git rev-parse HEAD': `${COMMIT}\n`,
+    ...world.stdout,
+  };
+  const effects: InitEffects = {
+    out: (line) => {
+      shown.push(`out: ${line}`);
+    },
+    err: (line) => {
+      shown.push(`err: ${line}`);
+    },
+    readText: (path) => Promise.resolve(files[path]),
+    writeText: (path, content) => {
+      done.push(`write ${path}: ${content}`);
+      return Promise.resolve();
+    },
+    copyFile: (from, to) => {
+      done.push(`copy ${from} ${to}`);
+      return Promise.resolve();
+    },
+    listFiles: (folder) =>
+      Promise.resolve(folder === '/repo/template/tools/src/bootstrap' ? ['index.ts'] : []),
+    pathKind: (path) => Promise.resolve(kinds[path] ?? 'missing'),
+    runStepCaptured: (step: Step) =>
+      Promise.resolve({ problem: undefined, stdout: stdout[step.name] ?? '' }),
+    runStep: (step: Step) => {
+      done.push(`run ${step.cwd}: ${step.argv.join(' ')}`);
+      return Promise.resolve(world.verify ?? { status: 0, problem: undefined });
+    },
+  };
+  return { done, shown, effects };
+}
+
+describe('run-init', () => {
+  describe('runInit()', () => {
+    it('copies the files, fills in the name, writes the marker and runs verify', async () => {
+      const world = worldOf();
+      expect(await runInit('/repo', '/work', 'my-app', world.effects)).toBe(0);
+      expect(world.done).toEqual([
+        'copy /repo/template/bin/dev /work/my-app/bin/dev',
+        'copy /repo/template/tools/src/bootstrap/index.ts /work/my-app/tools/src/bootstrap/index.ts',
+        'write /work/my-app/tools/package.json: { "name": "my-app-tooling" }',
+        `write /work/my-app/tools/project-tooling.json: { "commit": "${COMMIT}" }\n`,
+        'run /work/my-app: /work/my-app/bin/dev verify',
+      ]);
+    });
+
+    it('resolves the path against the working folder', async () => {
+      const world = worldOf();
+      expect(await runInit('/repo', '/work/other', '../my-app', world.effects)).toBe(0);
+      expect(world.done.at(-1)).toBe('run /work/my-app: /work/my-app/bin/dev verify');
+    });
+
+    it("exits with verify's status when it fails", async () => {
+      const world = worldOf({ verify: { status: 3, problem: 'exit status 3' } });
+      expect(await runInit('/repo', '/work', 'my-app', world.effects)).toBe(3);
+      expect(world.shown).toContain("err: the target's bin/dev verify failed: exit status 3");
+    });
+
+    it('refuses a target that has tools, and writes nothing', async () => {
+      const world = worldOf({ kinds: { ...TARGET_KINDS, '/work/my-app/tools': 'folder' } });
+      expect(await runInit('/repo', '/work', 'my-app', world.effects)).toBe(1);
+      expect(world.done).toEqual([]);
+      expect(world.shown).toEqual([
+        'err: /work/my-app has tools already',
+        'err: init failed; nothing was written',
+      ]);
+    });
+
+    it('refuses a target that is not a Git repository', async () => {
+      const world = worldOf({ kinds: { '/work/my-app': 'folder' } });
+      expect(await runInit('/repo', '/work', 'my-app', world.effects)).toBe(1);
+      expect(world.done).toEqual([]);
+    });
+
+    it('refuses a target that is not a folder', async () => {
+      const world = worldOf({ kinds: {} });
+      expect(await runInit('/repo', '/work', 'my-app', world.effects)).toBe(1);
+      expect(world.shown[0]).toBe('err: /work/my-app is not an existing folder');
+    });
+
+    it('refuses uncommitted changes in the template', async () => {
+      const world = worldOf({ stdout: { 'git status of the template': ' M template/bin/dev\n' } });
+      expect(await runInit('/repo', '/work', 'my-app', world.effects)).toBe(1);
+      expect(world.done).toEqual([]);
+      expect(world.shown[0]).toContain('uncommitted changes under template/');
+    });
+
+    it('refuses uncommitted changes in the target paths', async () => {
+      const world = worldOf({ stdout: { 'git status of the target': ' D tools/package.json\n' } });
+      expect(await runInit('/repo', '/work', 'my-app', world.effects)).toBe(1);
+      expect(world.done).toEqual([]);
+      expect(world.shown[0]).toContain('uncommitted changes in the paths init writes');
+    });
+
+    it('refuses a template with an unknown placeholder, before writing', async () => {
+      const world = worldOf({
+        files: { ...TEMPLATE_FILES, '/repo/template/tools/package.json': '{{other}}' },
+      });
+      expect(await runInit('/repo', '/work', 'my-app', world.effects)).toBe(1);
+      expect(world.done).toEqual([]);
+      expect(world.shown[0]).toBe(
+        'err: template/tools/package.json has an unknown placeholder: {{other}}',
+      );
+    });
+
+    it('refuses when the template has no manifest', async () => {
+      const world = worldOf({ files: {} });
+      expect(await runInit('/repo', '/work', 'my-app', world.effects)).toBe(1);
+      expect(world.shown[0]).toBe('err: template/sync.json is missing');
+    });
+  });
+});

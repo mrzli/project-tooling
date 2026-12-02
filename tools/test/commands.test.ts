@@ -24,10 +24,22 @@ describe('commands', () => {
       expect(result.outcome === 'error' ? result.exitCode : undefined).toBe(2);
     });
 
+    it('reads init with a path', async () => {
+      const result = await read(devProgram, ['init', '../app']);
+      expect(result.outcome).toBe('parsed');
+    });
+
+    it('refuses init without a path or with two with exit code 2', async () => {
+      for (const words of [['init'], ['init', 'a', 'b']]) {
+        const result = await read(devProgram, words);
+        expect(result.outcome === 'error' ? result.exitCode : undefined).toBe(2);
+      }
+    });
+
     it('completes the commands on an empty word', async () => {
       expect(await read(devProgram, ['__complete', ''])).toEqual({
         outcome: 'completion',
-        text: 'words\nverify\n',
+        text: 'words\nverify\ninit\n',
       });
     });
   });
