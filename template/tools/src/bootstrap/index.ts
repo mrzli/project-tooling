@@ -5,7 +5,7 @@
 // tools' packages or from the project's code.
 export type { DevInput, DevOutput, ProcessEvents, StopSignal } from './dev-input';
 export { installEffects, runInherited, runStepCaptured, startProgram } from './effects';
-export type { Relay } from './effects';
+export type { Channel, Relay } from './effects';
 export { ensureToolPackages } from './install';
 export { ignoringInterrupts } from './interrupts';
 export { ensureNever } from './never';
