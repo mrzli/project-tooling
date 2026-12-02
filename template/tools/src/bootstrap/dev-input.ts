@@ -39,4 +39,12 @@ export interface DevInput {
   // for a command that runs bin/dev in a child process.
   readonly restart: readonly [string, ...string[]];
   readonly output: DevOutput;
+  // The time now, in milliseconds since the epoch.
+  readonly now: () => number;
+  // Sends a message to the bin/dev that started this one as its child with an
+  // IPC channel, or undefined when no process did.
+  readonly sendToParent: ((message: unknown) => void) | undefined;
+  // Runs the action while bin/dev ignores Ctrl+C. The programs it runs still
+  // get the interrupt, so bin/dev ends cleanly after them.
+  readonly ignoringInterrupts: <Result>(action: () => Promise<Result>) => Promise<Result>;
 }

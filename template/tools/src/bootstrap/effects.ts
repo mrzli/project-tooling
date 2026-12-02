@@ -60,11 +60,15 @@ export interface Stdio<
   readonly stderr: Err;
 }
 
+// Receives each message that a program sends through its IPC channel, such as
+// one that passes it on to this process's parent.
+export type Relay = (message: unknown) => void;
+
 // Starts the step's program in environment, with stdio. A program that is not
 // found, or not executable where it is looked up, ends with the shell's status
 // 127. It is looked for first, as Bun documents for Bun.spawn, because Bun
 // does not document the error that Bun.spawn throws for one.
-export async function startProgram<
+export function startProgram<
   const In extends Bun.Spawn.Writable,
   const Out extends Bun.Spawn.Readable,
   const Err extends Bun.Spawn.Readable,
@@ -73,13 +77,24 @@ export async function startProgram<
   environment: Environment,
   stdio: Stdio<In, Out, Err>,
 ): Promise<Start<Bun.Subprocess<In, Out, Err>>> {
+  return startWith(step, environment, () =>
+    Bun.spawn([...step.argv], { cwd: step.cwd, env: { ...environment }, ...stdio }),
+  );
+}
+
+// Starts the step's program with spawn, once it is found as startProgram
+// says.
+async function startWith<Child>(
+  step: Step,
+  environment: Environment,
+  spawn: () => Child,
+): Promise<Start<Child>> {
   const failure = await findProgram(step, environment);
   if (failure !== undefined) {
     return { kind: 'not-started', end: couldNotStart(step, failure) };
   }
   try {
-    const child = Bun.spawn([...step.argv], { cwd: step.cwd, env: { ...environment }, ...stdio });
-    return { kind: 'started', child };
+    return { kind: 'started', child: spawn() };
   } catch (error) {
     return { kind: 'not-started', end: couldNotStart(step, { kind: 'error', error }) };
   }
@@ -101,13 +116,31 @@ export async function runStepCaptured(step: Step, environment: Environment): Pro
   return ended(step, status, child.signalCode, stdout);
 }
 
-// Runs the step in environment, with the terminal's input and output.
-export async function runInherited(step: Step, environment: Environment): Promise<InheritedEnd> {
-  const start = await startProgram(step, environment, {
+// Runs the step in environment, with the terminal's input and output. With a
+// relay, the program gets an IPC channel, as Bun documents for Bun.spawn's
+// ipc, and each message it sends goes to the relay.
+export async function runInherited(
+  step: Step,
+  environment: Environment,
+  relay: Relay | undefined,
+): Promise<InheritedEnd> {
+  const options = {
+    cwd: step.cwd,
+    env: { ...environment },
     stdin: 'inherit',
     stdout: 'inherit',
     stderr: 'inherit',
-  });
+  } as const;
+  const start = await startWith(step, environment, () =>
+    relay === undefined
+      ? Bun.spawn([...step.argv], options)
+      : Bun.spawn([...step.argv], {
+          ...options,
+          ipc: (message: unknown) => {
+            relay(message);
+          },
+        }),
+  );
   if (start.kind === 'not-started') {
     return { kind: 'not-started', status: start.end.status, problem: start.end.problem };
   }

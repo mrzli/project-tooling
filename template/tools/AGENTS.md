@@ -38,7 +38,8 @@ Everything else is the project's own, such as `package.json`'s `name` and
 4. After an install, `src/dev.ts` runs the same words again in a new process,
    because Bun does not always find packages installed after it started. The
    new process finds them installed. If it would install again, it stops
-   instead of looping.
+   instead of looping. When `bin/dev` runs as the child of another with an
+   IPC channel, the new process's messages go on to that parent.
 5. `src/dev.ts` imports `src/run-dev.ts`, the project's program, only then,
    and calls its `runDev(input)`. The input holds all the process state that
    the commands may use (`src/bootstrap/dev-input.ts`) and the output.
@@ -69,8 +70,9 @@ checks this.
   and tests sit in `test/`, one `<module>.test.ts` per module at the same
   path as under `src/`, not in `test/unit/`.
 - Only `src/dev.ts` reads process state: the arguments, the environment, the
-  working folder and the script's location. It passes them down in `runDev`'s
-  input.
+  working folder, the script's location, the clock, the channel to a parent
+  `bin/dev` and interrupts. It passes them down in `runDev`'s input, the last
+  three as `now`, `sendToParent` and `ignoringInterrupts`.
 - `runDev` builds the project's effects, such as running programs. Policy is
   pure: it takes values and returns values, and receives its effects as
   functions.

@@ -96,8 +96,20 @@ describe('effects', () => {
 
   describe('runInherited()', () => {
     it('gives the status of a program that could not be started', async () => {
-      const end = await runInherited(stepOf(['no-such-program-x1']), { PATH: folder });
+      const end = await runInherited(stepOf(['no-such-program-x1']), { PATH: folder }, undefined);
       expect(end).toMatchObject({ kind: 'not-started', status: 127 });
+    });
+
+    it('passes the messages that a Bun program sends to the relay', async () => {
+      const messages: unknown[] = [];
+      const send = 'process.send({ text: "hello" }); process.disconnect();';
+      const end = await runInherited(stepOf([process.execPath, '-e', send]), {}, (message) => {
+        messages.push(message);
+      });
+      expect({ end, messages }).toEqual({
+        end: { kind: 'ended', exitCode: 0 },
+        messages: [{ text: 'hello' }],
+      });
     });
   });
 });
