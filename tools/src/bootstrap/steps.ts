@@ -1,6 +1,6 @@
 // Copied from mrzli/project-tooling by its sync. Edit it there.
 // The programs that the start-up and the commands run, and how they ended.
-// Types only.
+// Types, and the kinds of their unions.
 
 // An environment to run programs in.
 export type Environment = Readonly<Record<string, string | undefined>>;

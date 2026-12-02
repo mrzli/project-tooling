@@ -7,9 +7,10 @@ below.
 
 ## Owned files
 
-The template in `mrzli/project-tooling` owns some of these files: those
-that `project-tooling`'s `template/sync.json` lists as owned files and
-folders, and the `package.json` fields and entries it names. They include
+The template in `mrzli/project-tooling` owns some of the files in `tools/`
+and `../bin/dev`: those that `project-tooling`'s `template/sync.json` lists
+as owned files and folders, and the `package.json` fields and entries it
+names. They include
 this file, `../bin/dev`, the configuration files, `src/dev.ts`,
 `src/bootstrap/` and `docs/conventions/shared/`. A sync from
 `project-tooling` overwrites them. Do not edit them here. Change them in
