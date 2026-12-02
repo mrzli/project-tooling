@@ -11,9 +11,9 @@ import { type Manifest, TEMPLATE_FOLDER } from './manifest';
 const namePlaceholder = '{{name}}';
 
 // The mode of a file as Git stores it, which keeps only whether the file is
-// executable: 0o755 when any execute bit of mode is set, otherwise 0o644. Every
-// mode that is read goes through it, so that the template, a checkout, a
-// worktree and a committed tree agree whatever the umask.
+// executable: 0o755 when any execute bit of mode is set, otherwise 0o644. The
+// readers of the template, a checkout, a worktree and a committed tree use it,
+// so that they agree whatever the umask.
 export function normalMode(mode: number): number {
   return (mode & 0o111) === 0 ? 0o644 : 0o755;
 }
