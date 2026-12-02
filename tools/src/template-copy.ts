@@ -1,7 +1,8 @@
 import { join } from 'node:path';
 
+import type { Step } from './bootstrap';
 import { type Manifest, TEMPLATE_FOLDER } from './manifest';
-import type { ProgramEnd, Step } from './verify';
+import type { ProgramEnd } from './verify';
 
 // The check that the template works as a project: bin/dev verify copies the
 // template's files into a new project under .scratch/temp/ and runs that

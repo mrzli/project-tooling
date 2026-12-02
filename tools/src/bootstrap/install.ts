@@ -75,10 +75,12 @@ export interface InstallEffects {
 
 // Links the owner folder and installs the tools' packages from the lockfile
 // when they are missing or were installed from another lockfile, manifest or
-// place. Says whether it installed them, or what went wrong.
+// place, with bun, the path of the Bun that runs bin/dev. Says whether it
+// installed them, or what went wrong.
 export async function ensureToolPackages(
   toolsFolder: string,
   ownerFolder: string,
+  bun: string,
   effects: InstallEffects,
 ): Promise<Installed> {
   const lockfile = await effects.readText(join(toolsFolder, 'bun.lock'));
@@ -101,7 +103,7 @@ export async function ensureToolPackages(
     return { kind: 'unchanged' };
   }
   effects.err("Installing the tools' packages from bun.lock.");
-  const end = await effects.runStepToStderr(installStep(toolsFolder));
+  const end = await effects.runStepToStderr(installStep(toolsFolder, bun));
   if (end.problem !== undefined) {
     return { kind: 'failed', problem: `could not install the tools' packages: ${end.problem}` };
   }
@@ -189,6 +191,6 @@ function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
 // Bun's install of the packages from the lockfile. --frozen-lockfile keeps
 // the lockfile as it is, so that the install gets only the reviewed versions,
 // which the minimum release age of bunfig.toml admitted.
-function installStep(toolsFolder: string): Step {
-  return { name: 'install', cwd: toolsFolder, argv: ['bun', 'install', '--frozen-lockfile'] };
+function installStep(toolsFolder: string, bun: string): Step {
+  return { name: 'install', cwd: toolsFolder, argv: [bun, 'install', '--frozen-lockfile'] };
 }

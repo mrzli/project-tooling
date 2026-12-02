@@ -25,21 +25,25 @@ export function installEffects(err: (line: string) => void): InstallEffects {
 // Runs the step with its standard output returned and its standard error
 // output on the terminal's.
 export async function runStepCaptured(step: Step): Promise<StepEnd> {
-  const child = Bun.spawn([...step.argv], {
-    cwd: step.cwd,
-    stdin: 'ignore',
-    stdout: 'pipe',
-    stderr: 'inherit',
-  });
+  let child: Bun.Subprocess<'ignore', 'pipe', 'inherit'>;
+  try {
+    child = Bun.spawn([...step.argv], {
+      cwd: step.cwd,
+      stdin: 'ignore',
+      stdout: 'pipe',
+      stderr: 'inherit',
+    });
+  } catch (error) {
+    return { problem: couldNotStart(step, error), stdout: '' };
+  }
   const [stdout, status] = await Promise.all([new Response(child.stdout).text(), child.exited]);
-  return ended(step, status, stdout);
+  return ended(step, exitCode(status, child.signalCode), stdout);
 }
 
 // Runs a program with the terminal's input and output, in the environment
-// given, and returns its exit code: 128 plus the signal's number when a
-// signal ended it.
+// given, and returns its exit code, as exitCode gives it.
 export async function runInherited(
-  argv: readonly string[],
+  argv: readonly [string, ...string[]],
   environment: Readonly<Record<string, string | undefined>>,
 ): Promise<number> {
   const child = Bun.spawn([...argv], {
@@ -49,15 +53,24 @@ export async function runInherited(
     stderr: 'inherit',
   });
   const status = await child.exited;
-  const signal = child.signalCode;
+  return exitCode(status, child.signalCode);
+}
+
+// The exit code of a program that ended with status, or that the signal
+// ended: 128 plus the signal's number, as in a shell.
+export function exitCode(status: number, signal: NodeJS.Signals | number | null): number {
   if (signal === null) {
     return status;
   }
   return signalBase + (typeof signal === 'number' ? signal : constants.signals[signal]);
 }
 
-// The exit code of a program that a signal ended is this plus the signal's
-// number, as in a shell.
+// What went wrong when a step's program could not be started, such as a
+// program that is not installed.
+export function couldNotStart(step: Step, error: unknown): string {
+  return `could not start ${step.argv[0]} for ${step.name}: ${String(error)}`;
+}
+
 const signalBase = 128;
 
 async function readText(path: string): Promise<string | undefined> {
@@ -105,13 +118,19 @@ async function replaceLink(path: string, target: string): Promise<void> {
 // Runs the step with its standard output on the terminal's standard error
 // output (file descriptor 2).
 async function runStepToStderr(step: Step): Promise<StepEnd> {
-  const child = Bun.spawn([...step.argv], {
-    cwd: step.cwd,
-    stdin: 'ignore',
-    stdout: 2,
-    stderr: 'inherit',
-  });
-  return ended(step, await child.exited, '');
+  let child: Bun.Subprocess<'ignore', number, 'inherit'>;
+  try {
+    child = Bun.spawn([...step.argv], {
+      cwd: step.cwd,
+      stdin: 'ignore',
+      stdout: 2,
+      stderr: 'inherit',
+    });
+  } catch (error) {
+    return { problem: couldNotStart(step, error), stdout: '' };
+  }
+  const status = await child.exited;
+  return ended(step, exitCode(status, child.signalCode), '');
 }
 
 function ended(step: Step, status: number, stdout: string): StepEnd {

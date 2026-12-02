@@ -63,7 +63,7 @@ export async function runDev(input: DevInput): Promise<number> {
 function runCommand(given: Given, input: DevInput, effects: DevEffects): Promise<number> {
   switch (given.name) {
     case 'verify': {
-      return runVerify(input.projectFolder, input.ownerFolder, effects);
+      return runVerify(input.projectFolder, input.ownerFolder, input.bun, effects);
     }
     default: {
       return ensureNever(given.name);

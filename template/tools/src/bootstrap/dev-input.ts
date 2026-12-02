@@ -26,11 +26,15 @@ export interface DevInput {
   readonly ownerFolder: string;
   // The folder bin/dev started in, for relative paths in the arguments.
   readonly workingFolder: string;
+  // The environment, without the mark of a restart after an install.
   readonly environment: Readonly<Record<string, string | undefined>>;
+  // The path of the Bun that runs bin/dev, for the programs that need Bun,
+  // so that they use the same version.
+  readonly bun: string;
   // Whether the standard input is a terminal, for questions.
   readonly interactive: boolean;
   // The words that start src/dev.ts again with the same Bun and its options,
   // for a command that runs bin/dev in a child process.
-  readonly restart: readonly string[];
+  readonly restart: readonly [string, ...string[]];
   readonly output: DevOutput;
 }

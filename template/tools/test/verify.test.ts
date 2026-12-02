@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 
-import { type ProgramEnd, runSteps, type Step, verifySteps } from '../src/verify';
+import type { Step } from '../src/bootstrap';
+import { type ProgramEnd, runSteps, verifySteps } from '../src/verify';
 
 const project = '/p/project';
 
@@ -30,14 +31,14 @@ function effectsOf(ends: Readonly<Record<string, ProgramEnd>> = {}) {
 describe('verify', () => {
   describe('verifySteps()', () => {
     it("runs Git's whitespace checks, then the format check, lint, the type check and the tests", () => {
-      const actual = verifySteps(project);
+      const actual = verifySteps(project, '/runtime/bun');
       expect(actual.map(({ name, cwd, argv }) => [name, cwd, argv.join(' ')])).toEqual([
         ['git diff --check', project, 'git diff --check'],
         ['git diff --cached --check', project, 'git diff --cached --check'],
         ['format check', `${project}/tools`, `${project}/tools/node_modules/.bin/oxfmt --check`],
         ['lint', `${project}/tools`, `${project}/tools/node_modules/.bin/oxlint --deny-warnings`],
         ['type check', `${project}/tools`, `${project}/tools/node_modules/.bin/tsc --noEmit`],
-        ['tests', `${project}/tools`, 'bun test --conditions=@mrzli-jslib/source'],
+        ['tests', `${project}/tools`, '/runtime/bun test --conditions=@mrzli-jslib/source'],
       ]);
     });
   });

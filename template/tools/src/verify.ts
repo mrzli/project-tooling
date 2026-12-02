@@ -1,5 +1,7 @@
 import { join } from 'node:path';
 
+import type { Step } from './bootstrap';
+
 // The policy of bin/dev verify: the programs it runs, in order. The policy is
 // pure, and runSteps runs steps through the effects it is given: effects.ts
 // has the real ones.
@@ -7,15 +9,6 @@ import { join } from 'node:path';
 // The export condition through which the tools read the linked libraries'
 // TypeScript source, which bun test needs as bin/dev does.
 const sourceCondition = '@mrzli-jslib/source';
-
-// A program that a command runs, without a shell.
-export interface Step {
-  // What the step is called in the output.
-  readonly name: string;
-  // The folder to run it in.
-  readonly cwd: string;
-  readonly argv: readonly [string, ...string[]];
-}
 
 // How a program ended.
 export interface ProgramEnd {
@@ -53,8 +46,8 @@ export async function runSteps(steps: readonly Step[], effects: StepEffects): Pr
 
 // The steps of bin/dev verify, in order: the whitespace checks of Git on the
 // worktree and the index, the format check, lint, the type check and the
-// tests.
-export function verifySteps(projectFolder: string): Step[] {
+// tests, which run with bun, the path of the Bun that runs bin/dev.
+export function verifySteps(projectFolder: string, bun: string): Step[] {
   const tools = join(projectFolder, 'tools');
   return [
     { name: 'git diff --check', cwd: projectFolder, argv: ['git', 'diff', '--check'] },
@@ -66,7 +59,7 @@ export function verifySteps(projectFolder: string): Step[] {
     { name: 'format check', cwd: tools, argv: [packageProgram(tools, 'oxfmt'), '--check'] },
     { name: 'lint', cwd: tools, argv: [packageProgram(tools, 'oxlint'), '--deny-warnings'] },
     { name: 'type check', cwd: tools, argv: [packageProgram(tools, 'tsc'), '--noEmit'] },
-    { name: 'tests', cwd: tools, argv: ['bun', 'test', `--conditions=${sourceCondition}`] },
+    { name: 'tests', cwd: tools, argv: [bun, 'test', `--conditions=${sourceCondition}`] },
   ];
 }
 

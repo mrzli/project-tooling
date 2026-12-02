@@ -9,6 +9,7 @@ import {
   findOwnerFolder,
   installEffects,
   isRestarted,
+  RESTART_VARIABLE,
   restartEnvironment,
   runInherited,
   runStepCaptured,
@@ -28,7 +29,17 @@ import {
 const projectFolder = resolve(dirname(import.meta.path), '../..');
 
 // The words that start this script again with the same Bun and its options.
-const restart = [process.execPath, ...process.execArgv, import.meta.path];
+const restart: readonly [string, ...string[]] = [
+  process.execPath,
+  ...process.execArgv,
+  import.meta.path,
+];
+
+// Whether this process is the new one that an install started. The mark is
+// then removed from the environment, so that the programs that the commands
+// run, such as another bin/dev of this project, do not inherit it.
+const restarted = isRestarted(process.env, projectFolder);
+delete process.env[RESTART_VARIABLE];
 
 // The first word of Archon's completion request, which the shell's completion
 // sends on Tab. run-dev.ts answers it.
@@ -63,9 +74,10 @@ async function main(words: readonly string[]): Promise<number> {
     const installed = await ensureToolPackages(
       join(projectFolder, 'tools'),
       owner.path,
+      process.execPath,
       installEffects(output.err),
     );
-    const action = startAction(installed, isRestarted(process.env, projectFolder));
+    const action = startAction(installed, restarted);
     switch (action.kind) {
       case 'run': {
         break;
@@ -90,7 +102,10 @@ async function main(words: readonly string[]): Promise<number> {
     ownerFolder: owner.path,
     workingFolder: process.cwd(),
     environment: process.env,
-    interactive: process.stdin.isTTY,
+    bun: process.execPath,
+    // isTTY is undefined when the standard input is no terminal, though its
+    // type says boolean.
+    interactive: process.stdin.isTTY ?? false,
     restart,
     output,
   });

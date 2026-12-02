@@ -13,15 +13,21 @@ import { runSteps, type StepEffects, verifySteps } from './verify';
 export interface VerifyEffects extends StepEffects, OwnedCopiesEffects, TemplateCopyEffects {}
 
 // Runs the checks in order, and stops at the first that fails. Returns the
-// exit code: 0 when all passed.
+// exit code: 0 when all passed. bun is the path of the Bun that runs bin/dev.
 export async function runVerify(
   repositoryFolder: string,
   ownerFolder: string,
+  bun: string,
   effects: VerifyEffects,
 ): Promise<number> {
   effects.out('== owned copies');
   const manifestPath = join(repositoryFolder, TEMPLATE_FOLDER, MANIFEST_FILE);
-  const read = readManifest((await effects.readText(manifestPath)) ?? '');
+  const manifestText = await effects.readText(manifestPath);
+  if (manifestText === undefined) {
+    effects.err(`owned copies failed: ${TEMPLATE_FOLDER}/${MANIFEST_FILE} is missing`);
+    return 1;
+  }
+  const read = readManifest(manifestText);
   if (read.kind === 'problem') {
     effects.err(`owned copies failed: ${TEMPLATE_FOLDER}/${read.message}`);
     return 1;
@@ -34,7 +40,7 @@ export async function runVerify(
     effects.err('owned copies failed');
     return 1;
   }
-  const status = await runSteps(verifySteps(repositoryFolder), effects);
+  const status = await runSteps(verifySteps(repositoryFolder, bun), effects);
   if (status !== 0) {
     return status;
   }

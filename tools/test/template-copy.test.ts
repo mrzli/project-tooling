@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 
+import type { Step } from '../src/bootstrap';
 import type { Manifest } from '../src/manifest';
 import {
   checkTemplateCopy,
@@ -7,7 +8,7 @@ import {
   fillPlaceholders,
   type TemplateCopyEffects,
 } from '../src/template-copy';
-import type { ProgramEnd, Step } from '../src/verify';
+import type { ProgramEnd } from '../src/verify';
 
 const manifest: Manifest = {
   files: ['bin/dev'],

@@ -18,6 +18,7 @@ const manifest = JSON.stringify({
 const lockfile = '{ "lockfileVersion": 1 }';
 const tools = '/main/tools';
 const owner = '/mrzli-jslib';
+const bun = '/runtime/bun';
 const linkPath = join(tools, '.links/mrzli-jslib');
 const stampPath = join(tools, 'node_modules/.installed-from');
 const setUpLibrary = [owner, join(owner, 'cli'), join(owner, 'cli/node_modules')];
@@ -108,10 +109,12 @@ describe('install', () => {
   describe('ensureToolPackages()', () => {
     it('links the owner folder, installs from the lockfile and records what the packages came from', async () => {
       const lab = world();
-      expect(await ensureToolPackages(tools, owner, lab.effects)).toEqual({ kind: 'installed' });
+      expect(await ensureToolPackages(tools, owner, bun, lab.effects)).toEqual({
+        kind: 'installed',
+      });
       expect(lab.links.get(linkPath)).toBe(owner);
       expect(lab.steps).toEqual([
-        { name: 'install', cwd: tools, argv: ['bun', 'install', '--frozen-lockfile'] },
+        { name: 'install', cwd: tools, argv: [bun, 'install', '--frozen-lockfile'] },
       ]);
       expect(lab.files.get(stampPath)).toBe(installStamp(tools, lockfile, manifest));
       expect(lab.shown).toEqual(["Installing the tools' packages from bun.lock."]);
@@ -122,7 +125,9 @@ describe('install', () => {
         files: { [stampPath]: installStamp(tools, lockfile, manifest) },
         links: { [linkPath]: owner },
       });
-      expect(await ensureToolPackages(tools, owner, lab.effects)).toEqual({ kind: 'unchanged' });
+      expect(await ensureToolPackages(tools, owner, bun, lab.effects)).toEqual({
+        kind: 'unchanged',
+      });
       expect(lab.steps).toEqual([]);
       expect(lab.shown).toEqual([]);
     });
@@ -132,23 +137,25 @@ describe('install', () => {
         files: { [stampPath]: installStamp('/other/tools', lockfile, manifest) },
         links: { [linkPath]: owner },
       });
-      expect(await ensureToolPackages(tools, owner, lab.effects)).toEqual({ kind: 'installed' });
+      expect(await ensureToolPackages(tools, owner, bun, lab.effects)).toEqual({
+        kind: 'installed',
+      });
       expect(lab.steps.map((step) => step.name)).toEqual(['install']);
     });
 
     it('replaces a wrong or dangling link', async () => {
       const lab = world({ links: { [linkPath]: '/gone' } });
-      expect((await ensureToolPackages(tools, owner, lab.effects)).kind).toBe('installed');
+      expect((await ensureToolPackages(tools, owner, bun, lab.effects)).kind).toBe('installed');
       expect(lab.links.get(linkPath)).toBe(owner);
     });
 
     it('fails clearly when the owner folder or a linked library is missing, and installs nothing', async () => {
       const noFolder = world({ paths: [] });
-      expect(problemOf(await ensureToolPackages(tools, owner, noFolder.effects))).toBe(
+      expect(problemOf(await ensureToolPackages(tools, owner, bun, noFolder.effects))).toBe(
         `the folder of the mrzli-jslib libraries, ${owner}, is missing`,
       );
       const noLibrary = world({ paths: [owner] });
-      expect(problemOf(await ensureToolPackages(tools, owner, noLibrary.effects))).toBe(
+      expect(problemOf(await ensureToolPackages(tools, owner, bun, noLibrary.effects))).toBe(
         `the library cli is missing in ${owner}`,
       );
       expect([...noFolder.steps, ...noLibrary.steps]).toEqual([]);
@@ -156,7 +163,7 @@ describe('install', () => {
 
     it('fails with how to set up a linked library that has no packages installed', async () => {
       const lab = world({ paths: [owner, join(owner, 'cli')] });
-      expect(problemOf(await ensureToolPackages(tools, owner, lab.effects))).toBe(
+      expect(problemOf(await ensureToolPackages(tools, owner, bun, lab.effects))).toBe(
         `the library cli in ${owner}/cli is not set up (it has no node_modules): set it up with ${owner}/.meta/bin/dev libs setup cli`,
       );
       expect(lab.steps).toEqual([]);
@@ -165,7 +172,7 @@ describe('install', () => {
 
     it('leaves what is at the link path when it is no link, and says so', async () => {
       const lab = world({ paths: [...setUpLibrary, linkPath] });
-      expect(problemOf(await ensureToolPackages(tools, owner, lab.effects))).toBe(
+      expect(problemOf(await ensureToolPackages(tools, owner, bun, lab.effects))).toBe(
         `${linkPath} is not a symbolic link; remove it, so that it can link ${owner}`,
       );
       expect(lab.links.has(linkPath)).toBe(false);
@@ -174,23 +181,23 @@ describe('install', () => {
     it('fails when the lockfile or the manifest is missing or the manifest cannot be read', async () => {
       const noLock = world();
       noLock.files.delete(join(tools, 'bun.lock'));
-      expect(problemOf(await ensureToolPackages(tools, owner, noLock.effects))).toBe(
+      expect(problemOf(await ensureToolPackages(tools, owner, bun, noLock.effects))).toBe(
         `bun.lock is missing in ${tools}`,
       );
       const noManifest = world();
       noManifest.files.delete(join(tools, 'package.json'));
-      expect(problemOf(await ensureToolPackages(tools, owner, noManifest.effects))).toBe(
+      expect(problemOf(await ensureToolPackages(tools, owner, bun, noManifest.effects))).toBe(
         `package.json is missing in ${tools}`,
       );
       const badManifest = world({ files: { [join(tools, 'package.json')]: '{' } });
-      expect(problemOf(await ensureToolPackages(tools, owner, badManifest.effects))).toBe(
+      expect(problemOf(await ensureToolPackages(tools, owner, bun, badManifest.effects))).toBe(
         `${tools}/package.json is not valid JSON`,
       );
     });
 
     it('fails when the install fails, and records no stamp', async () => {
       const lab = world({ installFails: true });
-      expect(problemOf(await ensureToolPackages(tools, owner, lab.effects))).toBe(
+      expect(problemOf(await ensureToolPackages(tools, owner, bun, lab.effects))).toBe(
         "could not install the tools' packages: install failed (exit status 1)",
       );
       expect(lab.files.has(stampPath)).toBe(false);

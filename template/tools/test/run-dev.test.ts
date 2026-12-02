@@ -15,6 +15,7 @@ async function run(words: readonly string[]) {
     ownerFolder: '/p/mrzli-jslib',
     workingFolder: '/p/project',
     environment: {},
+    bun: '/runtime/bun',
     interactive: false,
     restart: ['bun', 'dev.ts'],
     output: {

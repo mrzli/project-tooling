@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'bun:test';
 
+import type { Step } from '../src/bootstrap';
 import { runVerify, type VerifyEffects } from '../src/run-verify';
-import type { ProgramEnd, Step } from '../src/verify';
+import type { ProgramEnd } from '../src/verify';
 
 const repository = '/repo';
 
@@ -58,7 +59,7 @@ describe('run-verify', () => {
   describe('runVerify()', () => {
     it('checks the owned copies, runs the steps, then the template in a copy', async () => {
       const world = effectsOf(equal);
-      expect(await runVerify(repository, '/owner', world.effects)).toBe(0);
+      expect(await runVerify(repository, '/owner', '/runtime/bun', world.effects)).toBe(0);
       expect(world.ran).toEqual([
         'git diff --check',
         'git diff --cached --check',
@@ -83,7 +84,7 @@ describe('run-verify', () => {
 
     it('stops before the steps when an owned copy differs', async () => {
       const world = effectsOf({ ...equal, '/repo/bin/dev': 'changed' });
-      expect(await runVerify(repository, '/owner', world.effects)).toBe(1);
+      expect(await runVerify(repository, '/owner', '/runtime/bun', world.effects)).toBe(1);
       expect(world.ran).toEqual([]);
       expect(world.shown.slice(1)).toEqual([
         'err: bin/dev differs from template/bin/dev',
@@ -93,15 +94,22 @@ describe('run-verify', () => {
 
     it('stops when the manifest cannot be read', async () => {
       const world = effectsOf({ ...equal, '/repo/template/sync.json': '[' });
-      expect(await runVerify(repository, '/owner', world.effects)).toBe(1);
+      expect(await runVerify(repository, '/owner', '/runtime/bun', world.effects)).toBe(1);
       expect(world.shown.at(-1)).toBe(
         'err: owned copies failed: template/sync.json is not valid JSON',
       );
     });
 
+    it('stops when the manifest is missing', async () => {
+      const { ['/repo/template/sync.json']: _manifest, ...withoutManifest } = equal;
+      const world = effectsOf(withoutManifest);
+      expect(await runVerify(repository, '/owner', '/runtime/bun', world.effects)).toBe(1);
+      expect(world.shown.at(-1)).toBe('err: owned copies failed: template/sync.json is missing');
+    });
+
     it('stops before the template copy when a step fails, with its status', async () => {
       const world = effectsOf(equal, { lint: { status: 5, problem: 'exit status 5' } });
-      expect(await runVerify(repository, '/owner', world.effects)).toBe(5);
+      expect(await runVerify(repository, '/owner', '/runtime/bun', world.effects)).toBe(5);
       expect(world.ran.at(-1)).toBe('lint');
     });
   });
