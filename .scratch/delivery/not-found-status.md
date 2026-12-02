@@ -30,4 +30,11 @@ Source: the handoff "a program that wasn't found ends with status 127", from
   `template/tools/src/dev.ts`, their tests, the copies under `tools/`,
   `tools/project-tooling.json`.
 - Depends on: none.
-- Status: in progress.
+- Status: integrated.
+- Commits: 800b6de, 41bf419, ae513d8, 7af6c2c, 4788bce, 9376e58.
+- Times: about 25 min from start to integration; fork 0.8 min (stopped on
+  undocumented behavior), then 4.3, 1.5 and 0.4 min; reviews 1.8 and 0.5 min.
+- Measurements: fork on the session's model; first stop asked for a
+  documented way (Bun.which); Opus review 1 major, 3 minor; follow-up 1
+  minor, 3 nits (three applied as suggested); first run of the checks failed
+  (types, format).
