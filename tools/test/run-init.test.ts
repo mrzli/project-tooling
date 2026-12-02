@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 
 import type { ProgramEnd, Step } from '../src/bootstrap';
-import type { PathKind } from '../src/init';
+import type { PathKind } from '../src/effects';
 import { type InitEffects, runInit } from '../src/run-init';
 
 const COMMIT = '0123456789abcdef0123456789abcdef01234567';
@@ -21,6 +21,8 @@ interface World {
   // The standard output of the captured steps, by step name.
   readonly stdout?: Readonly<Record<string, string>>;
   readonly verify?: ProgramEnd;
+  // Step names whose captured run fails.
+  readonly failing?: readonly string[];
 }
 
 const TEMPLATE_FILES: Readonly<Record<string, string>> = {
@@ -35,6 +37,7 @@ const TARGET_KINDS: Readonly<Record<string, PathKind>> = {
 
 function worldOf(world: World = {}) {
   const done: string[] = [];
+  const captured: Step[] = [];
   const shown: string[] = [];
   const files = world.files ?? TEMPLATE_FILES;
   const kinds = world.kinds ?? TARGET_KINDS;
@@ -61,14 +64,19 @@ function worldOf(world: World = {}) {
     listFiles: (folder) =>
       Promise.resolve(folder === '/repo/template/tools/src/bootstrap' ? ['index.ts'] : []),
     pathKind: (path) => Promise.resolve(kinds[path] ?? 'missing'),
-    runStepCaptured: (step: Step) =>
-      Promise.resolve({ problem: undefined, stdout: stdout[step.name] ?? '' }),
+    runStepCaptured: (step: Step) => {
+      captured.push(step);
+      return Promise.resolve({
+        problem: world.failing?.includes(step.name) === true ? `${step.name} failed` : undefined,
+        stdout: stdout[step.name] ?? '',
+      });
+    },
     runStep: (step: Step) => {
       done.push(`run ${step.cwd}: ${step.argv.join(' ')}`);
       return Promise.resolve(world.verify ?? { status: 0, problem: undefined });
     },
   };
-  return { done, shown, effects };
+  return { done, shown, captured, effects };
 }
 
 describe('run-init', () => {
@@ -142,6 +150,43 @@ describe('run-init', () => {
       expect(world.shown[0]).toBe(
         'err: template/tools/package.json has an unknown placeholder: {{other}}',
       );
+    });
+
+    it('asks the version control about the paths it writes in the target, the marker included', async () => {
+      const world = worldOf();
+      await runInit('/repo', '/work', 'my-app', world.effects);
+      const status = world.captured.find((step) => step.name === 'git status of the target');
+      expect(status?.cwd).toBe('/work/my-app');
+      expect(status?.argv).toEqual([
+        'git',
+        'status',
+        '--porcelain',
+        '--untracked-files=all',
+        '--',
+        'bin/dev',
+        'tools/src/bootstrap/index.ts',
+        'tools/package.json',
+        'tools/project-tooling.json',
+      ]);
+    });
+
+    it('refuses when a captured step fails', async () => {
+      const names = [
+        'git status of the template',
+        'git rev-parse HEAD',
+        'git status of the target',
+      ];
+      for (const name of names) {
+        const world = worldOf({ failing: [name] });
+        expect(await runInit('/repo', '/work', 'my-app', world.effects)).toBe(1);
+        expect(world.done).toEqual([]);
+      }
+    });
+
+    it('refuses when HEAD is not a commit hash', async () => {
+      const world = worldOf({ stdout: { 'git rev-parse HEAD': 'nonsense\n' } });
+      expect(await runInit('/repo', '/work', 'my-app', world.effects)).toBe(1);
+      expect(world.done).toEqual([]);
     });
 
     it('refuses when the template has no manifest', async () => {

@@ -1,5 +1,7 @@
 import { basename } from 'node:path';
 
+import type { PathKind } from './effects';
+
 // The policy of bin/dev init: which targets it accepts, and the values it
 // writes. Pure: run-init.ts runs the effects.
 
@@ -10,9 +12,6 @@ export const MARKER_PATH = 'tools/project-tooling.json';
 // The paths in a project whose existence makes init refuse, because the
 // project has tooling already.
 export const TOOLING_PATHS = ['bin/dev', 'tools'] as const;
-
-export const PATH_KINDS = ['folder', 'other', 'missing'] as const;
-export type PathKind = (typeof PATH_KINDS)[number];
 
 // What init finds out about the target before it writes anything.
 export interface TargetFacts {

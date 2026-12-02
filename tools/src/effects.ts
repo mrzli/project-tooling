@@ -8,7 +8,6 @@ import {
   programEnd,
   type Step,
 } from './bootstrap';
-import type { PathKind } from './init';
 
 // The real effects of the commands, which run-dev.ts passes to their policy.
 
@@ -82,6 +81,9 @@ export async function listFiles(folder: string): Promise<readonly string[]> {
     throw error;
   }
 }
+
+export const PATH_KINDS = ['folder', 'other', 'missing'] as const;
+export type PathKind = (typeof PATH_KINDS)[number];
 
 // What is at the path, following links: a folder, something else, or nothing.
 export async function pathKind(path: string): Promise<PathKind> {

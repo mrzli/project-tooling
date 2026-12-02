@@ -1,13 +1,13 @@
 import { join, resolve } from 'node:path';
 
 import type { ProgramEnd, Step } from './bootstrap';
+import type { PathKind } from './effects';
 import {
   changesProblem,
   leftoverPlaceholder,
   MARKER_PATH,
   markerText,
   parseCommit,
-  type PathKind,
   TOOLING_PATHS,
   targetName,
   targetProblems,
@@ -78,7 +78,15 @@ export async function runInit(
   const templateStatus = await effects.runStepCaptured({
     name: 'git status of the template',
     cwd: repositoryFolder,
-    argv: ['git', 'status', '--porcelain', '--untracked-files=all', '--', TEMPLATE_FOLDER],
+    argv: [
+      'git',
+      'status',
+      '--porcelain',
+      '--untracked-files=all',
+      '--ignored',
+      '--',
+      TEMPLATE_FOLDER,
+    ],
   });
   if (templateStatus.problem !== undefined) {
     return refuse(effects, [templateStatus.problem]);
