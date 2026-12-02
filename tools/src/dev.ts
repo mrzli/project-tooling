@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 // Copied from mrzli/project-tooling by its sync. Edit it there.
-import { tmpdir } from 'node:os';
+import { availableParallelism, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 
 import {
@@ -40,6 +40,8 @@ const workingFolder = process.cwd();
 
 const temporaryFolder = tmpdir();
 
+const processors = availableParallelism();
+
 // Whether this process is the new one that an install started, and the
 // environment without that mark, in which every program runs but the new
 // process, so that none inherits the mark.
@@ -65,8 +67,11 @@ const sendToParent =
       };
 
 const output: DevOutput = {
-  write: (text) => {
-    process.stdout.write(text);
+  writeOut: (chunk) => {
+    process.stdout.write(chunk);
+  },
+  writeErr: (chunk) => {
+    process.stderr.write(chunk);
   },
   out: (line) => {
     console.log(line);
@@ -113,6 +118,7 @@ async function main(words: readonly string[]): Promise<number> {
   return runDev({
     words,
     width: process.stdout.columns ?? defaultWidth,
+    processors,
     projectFolder,
     ownerFolder: owner.path,
     workingFolder,
@@ -126,7 +132,8 @@ async function main(words: readonly string[]): Promise<number> {
     output,
     now: () => Date.now(),
     sendToParent,
-    ignoringInterrupts: (action) => ignoringInterrupts(process, action),
+    events: process,
+    exit: (code) => process.exit(code),
   });
 }
 

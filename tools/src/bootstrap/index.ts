@@ -3,12 +3,11 @@
 // commands: it finds the owner folder, links and installs the tools'
 // packages, and starts again after an install. It imports nothing from the
 // tools' packages or from the project's code.
-export type { DevInput, DevOutput } from './dev-input';
+export type { DevInput, DevOutput, ProcessEvents, StopSignal } from './dev-input';
 export { installEffects, runInherited, runStepCaptured, startProgram } from './effects';
 export type { Relay } from './effects';
 export { ensureToolPackages } from './install';
 export { ignoringInterrupts } from './interrupts';
-export type { InterruptEvents } from './interrupts';
 export { ensureNever } from './never';
 export { findOwnerFolder } from './owner-folder';
 export { couldNotStart, programEnd } from './program-end';

@@ -70,11 +70,14 @@ checks this.
   and tests sit in `test/`, one `<module>.test.ts` per module at the same
   path as under `src/`, not in `test/unit/`.
 - Only `src/dev.ts` reads process state: the arguments, the environment, the
-  working folder, the system's temporary folder, the script's location, the
-  clock, the channel to a parent `bin/dev` and interrupts. It passes them down
-  in `runDev`'s input: the temporary folder as `temporaryFolder`, and the
-  clock, the channel and the interrupts as `now`, `sendToParent` and
-  `ignoringInterrupts`.
+  working folder, the system's temporary folder, the processor count, the
+  script's location, the clock, the channel to a parent `bin/dev`, the stop
+  signals and the exit event, and ending the process. It passes them down in
+  `runDev`'s input: the temporary folder as `temporaryFolder`, the processor
+  count as `processors`, the clock and the channel as `now` and
+  `sendToParent`, the signals and the exit event as `events`, and ending the
+  process as `exit`. `ignoringInterrupts` from `bootstrap` takes
+  `input.events`.
 - `runDev` builds the project's effects, such as running programs. Policy is
   pure: it takes values and returns values, and receives its effects as
   functions.
