@@ -141,7 +141,7 @@ describe('run-init', () => {
       const world = worldOf({ stdout: { 'git status of the template': ' M template/bin/dev\n' } });
       expect(await runInit('/repo', '/work', 'my-app', world.effects)).toBe(1);
       expect(world.done).toEqual([]);
-      expect(world.shown[0]).toContain('uncommitted changes under template/');
+      expect(world.shown[0]).toContain('uncommitted or ignored files under template/');
     });
 
     it('refuses uncommitted changes in the target paths', async () => {
@@ -160,6 +160,22 @@ describe('run-init', () => {
       expect(world.shown[0]).toBe(
         'err: template/tools/package.json has an unknown placeholder: {{other}}',
       );
+    });
+
+    it('asks the version control about uncommitted and ignored files under the template', async () => {
+      const world = worldOf();
+      await runInit('/repo', '/work', 'my-app', world.effects);
+      const status = world.captured.find((step) => step.name === 'git status of the template');
+      expect(status?.cwd).toBe('/repo');
+      expect(status?.argv).toEqual([
+        'git',
+        'status',
+        '--porcelain',
+        '--untracked-files=all',
+        '--ignored',
+        '--',
+        'template',
+      ]);
     });
 
     it('asks the version control about the paths it writes in the target, the marker included', async () => {

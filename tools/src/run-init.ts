@@ -96,7 +96,7 @@ export async function runInit(
   }
   const templateChanges = changesProblem(
     templateStatus.stdout,
-    `This repository has uncommitted changes under ${TEMPLATE_FOLDER}/, so its commit would not describe what init copies`,
+    `This repository has uncommitted or ignored files under ${TEMPLATE_FOLDER}/, so its commit would not describe what init copies`,
   );
   if (templateChanges !== undefined) {
     return refuse(effects, [templateChanges]);

@@ -18,7 +18,7 @@ const init = {
   name: 'init',
   summary: "Set up the template's tooling in an existing Git repository",
   description:
-    "Set up bin/dev and tools/ from the template in this repository in the Git repository at <path>, which must be an existing folder with a .git, with neither bin/dev nor tools/, and with no uncommitted changes in the paths init writes. The folder name is the project's name: lowercase letters, digits, dots, hyphens and underscores, at most 206 characters. Refuses, and writes nothing, when this repository has uncommitted changes under template/.\n\n" +
+    "Set up bin/dev and tools/ from the template in this repository in the Git repository at <path>, which must be an existing folder with a .git, with neither bin/dev nor tools/, and with no uncommitted changes in the paths init writes. The folder name is the project's name: lowercase letters, digits, dots, hyphens and underscores, at most 206 characters. Refuses, and writes nothing, when this repository has uncommitted or ignored files under template/.\n\n" +
     "Copies the template's owned and starting files, fills in the project's name, writes tools/project-tooling.json with this repository's commit, then runs the new project's bin/dev verify, which installs the packages from the lockfile first, and exits with its status. Commits nothing in the project.",
   options: {},
   arguments: {

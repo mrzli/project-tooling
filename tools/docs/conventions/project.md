@@ -31,8 +31,8 @@ This repository's own rules for its tools, beside the general ones in
     characters, so that `<name>-tooling` fits npm's 214), it has no `.git`,
     or it has `bin/dev` or `tools/` already;
   - the target has uncommitted changes in the paths init would write;
-  - this repository has uncommitted changes under `template/`, because the
-    commit init records would not describe what it copies.
+  - this repository has uncommitted or ignored files under `template/`,
+    because the commit init records would not describe what it copies.
 
   Otherwise it copies the manifest's owned and starting files (keeping
   their permissions, so `bin/dev` stays executable), fills `{{name}}` with
