@@ -102,7 +102,7 @@ describe('effects', () => {
 
     it('passes the messages that a Bun program sends to the relay', async () => {
       const messages: unknown[] = [];
-      const send = 'process.send({ text: "hello" }); process.disconnect();';
+      const send = 'process.send({ text: "hello" });';
       const end = await runInherited(stepOf([process.execPath, '-e', send]), {}, (message) => {
         messages.push(message);
       });
@@ -110,6 +110,12 @@ describe('effects', () => {
         end: { kind: 'ended', exitCode: 0 },
         messages: [{ text: 'hello' }],
       });
+    });
+
+    it('gives a program no channel without a relay', async () => {
+      const probe = 'process.exit(process.send === undefined ? 3 : 4);';
+      const end = await runInherited(stepOf([process.execPath, '-e', probe]), {}, undefined);
+      expect(end).toEqual({ kind: 'ended', exitCode: 3 });
     });
   });
 });

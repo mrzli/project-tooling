@@ -128,12 +128,15 @@ async function main(words: readonly string[]): Promise<number> {
 
 // Runs the words again in a new process, marked as the new one, and returns
 // its exit code. When this one has a parent channel, the new one gets its own,
-// whose messages go on to the parent.
+// whose messages go on to the parent. Ctrl+C reaches the new one, and this one
+// ignores it, so that it waits and ends with the new one's status.
 async function restartWith(words: readonly string[]): Promise<number> {
-  const end = await runInherited(
-    { name: 'the restart of bin/dev', cwd: workingFolder, argv: [...restart, ...words] },
-    restartEnvironment(environment, projectFolder),
-    sendToParent,
+  const end = await ignoringInterrupts(process, () =>
+    runInherited(
+      { name: 'the restart of bin/dev', cwd: workingFolder, argv: [...restart, ...words] },
+      restartEnvironment(environment, projectFolder),
+      sendToParent,
+    ),
   );
   switch (end.kind) {
     case 'ended': {
