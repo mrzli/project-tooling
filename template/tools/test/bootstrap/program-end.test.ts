@@ -27,11 +27,20 @@ describe('program-end', () => {
   });
 
   describe('couldNotStart()', () => {
-    it('names the program, the step and the error', () => {
-      const step = { name: 'install', cwd: '/', argv: ['bun', 'install'] } as const;
-      expect(couldNotStart(step, new Error('ENOENT'))).toBe(
-        'could not start bun for install: Error: ENOENT',
-      );
+    const step = { name: 'install', cwd: '/', argv: ['bun', 'install'] } as const;
+
+    it('ends a program that was not found with the shell status 127, naming it', () => {
+      expect(couldNotStart(step, { kind: 'not-found' })).toEqual({
+        status: 127,
+        problem: 'could not start bun for install: bun was not found',
+      });
+    });
+
+    it('ends a program that failed to start otherwise with status 1 and the error', () => {
+      expect(couldNotStart(step, { kind: 'error', error: new Error('EACCES') })).toEqual({
+        status: 1,
+        problem: 'could not start bun for install: Error: EACCES',
+      });
     });
   });
 });

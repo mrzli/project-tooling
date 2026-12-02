@@ -125,7 +125,7 @@ async function restartWith(words: readonly string[]): Promise<number> {
     }
     case 'not-started': {
       output.err(`bin/dev: ${end.problem}`);
-      return 1;
+      return end.status;
     }
     default: {
       return ensureNever(end);

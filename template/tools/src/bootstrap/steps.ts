@@ -15,13 +15,39 @@ export interface Step {
 
 // How a program ended.
 export interface ProgramEnd {
-  // Its exit code: 128 plus the signal's number when a signal ended it, or 1
-  // when it could not be started.
+  // Its exit code: 128 plus the signal's number when a signal ended it, 127
+  // when it was not found, or 1 when it could not be started otherwise.
   readonly status: number;
   // What went wrong, such as "exit status 2" or "ended by signal SIGTERM", or
   // undefined when it succeeded.
   readonly problem: string | undefined;
 }
+
+// How a program that could not be started ended: always with a problem.
+export interface NotStarted extends ProgramEnd {
+  readonly problem: string;
+}
+
+export const START_FAILURE_KINDS = ['not-found', 'error'] as const;
+export type StartFailureKind = (typeof START_FAILURE_KINDS)[number];
+
+export interface StartFailureBase {
+  readonly kind: StartFailureKind;
+}
+
+// The program was not found where it was looked for.
+export interface StartFailureNotFound extends StartFailureBase {
+  readonly kind: 'not-found';
+}
+
+// Starting the program failed with error.
+export interface StartFailureError extends StartFailureBase {
+  readonly kind: 'error';
+  readonly error: unknown;
+}
+
+// Why a program could not be started.
+export type StartFailure = StartFailureNotFound | StartFailureError;
 
 // How a step of the start-up ended: what went wrong, or undefined when it
 // succeeded, and what it printed on its standard output.
@@ -44,9 +70,11 @@ export interface InheritedEndEnded extends InheritedEndBase {
   readonly exitCode: number;
 }
 
-// The program could not be started, for the reason in problem.
+// The program could not be started, for the reason in problem, and ends
+// with status.
 export interface InheritedEndNotStarted extends InheritedEndBase {
   readonly kind: 'not-started';
+  readonly status: number;
   readonly problem: string;
 }
 
