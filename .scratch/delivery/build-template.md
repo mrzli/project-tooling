@@ -45,7 +45,8 @@ Work branch: `template`. The main branch is `master` (no commits yet).
 - Footprint: `template/`, `bin/`, `tools/`, `AGENTS.md`, `README.md`,
   `.gitignore`.
 - Depends on: none.
-- Status: agreed.
+- Status: in progress.
+- Times: started 2026-12-02.
 
 ### 2. `bin/dev init <path>`
 
