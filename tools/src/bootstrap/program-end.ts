@@ -2,7 +2,7 @@
 import { constants } from 'node:os';
 
 import { ensureNever } from './never';
-import type { NotStarted, ProgramEnd, StartFailure, Step } from './steps';
+import type { InheritedEnd, NotStarted, ProgramEnd, StartFailure, Step } from './steps';
 
 // How a program that ran ended, from the status and the signal that Bun
 // reports for it. Pure, and shared by the start-up's effects and the
@@ -22,13 +22,38 @@ const notStartedStatus = 1;
 // signal ended the program.
 export type EndSignal = NodeJS.Signals | number | null;
 
+// The name of a signal number, such as SIGSEGV for 11, or `signal <number>`
+// when no signal has it.
+export function signalName(signal: number): string {
+  const found = Object.entries(constants.signals).find(([, number]) => number === signal);
+  return found === undefined ? `signal ${signal}` : found[0];
+}
+
 // How a program ended with status, or ended by signal.
 export function programEnd(status: number, signal: EndSignal): ProgramEnd {
   if (signal !== null) {
     const number = typeof signal === 'number' ? signal : constants.signals[signal];
-    return { status: signalBase + number, problem: `ended by signal ${signal}` };
+    return { status: signalBase + number, problem: `ended by ${signalName(number)}` };
   }
   return { status, problem: status === 0 ? undefined : `exit status ${status}` };
+}
+
+// The exit code for the process from a program run with the terminal's output,
+// as runInherited returns its end, reporting the problem of one that could not
+// start.
+export function exitCodeOf(end: InheritedEnd, report: (problem: string) => void): number {
+  switch (end.kind) {
+    case 'ended': {
+      return end.exitCode;
+    }
+    case 'not-started': {
+      report(end.problem);
+      return end.status;
+    }
+    default: {
+      return ensureNever(end);
+    }
+  }
 }
 
 // How a step whose program could not be started ended, for the reason in
