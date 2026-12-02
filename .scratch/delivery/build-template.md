@@ -45,8 +45,16 @@ Work branch: `template`. The main branch is `master` (no commits yet).
 - Footprint: `template/`, `bin/`, `tools/`, `AGENTS.md`, `README.md`,
   `.gitignore`.
 - Depends on: none.
-- Status: in progress.
-- Times: started 2026-12-02.
+- Status: integrated.
+- Commits: 3dec047, 508b6df, ed71d08, 275cca4, 357bf25, a231d86.
+- Times: started 03:08, integrated about 03:55 (about 47 min); implementer
+  18.5 min, second fix round 2.7 min, reviews 1 min and 0.5 min.
+- Measurements: Opus, no restarts or takeovers; implementer's own Opus review
+  5 minor, 3 nits; review of its fixes 2 minor, 2 nits; second follow-up 2
+  nits (applied as suggested); two fix rounds, none escalated; first run of
+  the checks failed (format, lint, two type errors); about 270k tokens.
+- Note: this repository's marker `tools/project-tooling.json` records b50ba82
+  until item 3's `sync` writes it.
 
 ### 2. `bin/dev init <path>`
 
@@ -60,7 +68,8 @@ Work branch: `template`. The main branch is `master` (no commits yet).
 - Footprint: `tools/src/`, `tools/test/`, `tools/AGENTS.md` or project docs,
   README.
 - Depends on: 1.
-- Status: agreed.
+- Status: in progress.
+- Times: started 03:56.
 
 ### 3. `bin/dev sync` and `bin/dev update-deps`
 
