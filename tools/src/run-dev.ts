@@ -34,7 +34,7 @@ type Given = Values<typeof devProgram>['subcommand'];
 type DevEffects = VerifyEffects &
   InitEffects &
   SyncEffects &
-  UpdateDepsEffects & { readonly write: (text: string) => void };
+  UpdateDepsEffects & { readonly writeOut: (chunk: Uint8Array | string) => void };
 
 // Reads the words and runs the command they name, or answers the completion,
 // shows the help or reports a usage error (exit code 2). Returns the exit
@@ -60,7 +60,7 @@ export async function runDev(input: DevInput): Promise<number> {
   const result = await read(devProgram, input.words, input.width);
   switch (result.outcome) {
     case 'completion': {
-      effects.write(result.text);
+      effects.writeOut(result.text);
       return 0;
     }
     case 'help': {
