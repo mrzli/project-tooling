@@ -1,7 +1,13 @@
 // Copied from mrzli/project-tooling by its sync. Edit it there.
 import { describe, expect, it } from 'bun:test';
 
-import { couldNotStart, exitCodeOf, programEnd, signalName } from '../../src/bootstrap/program-end';
+import {
+  couldNotStart,
+  exitCodeOf,
+  programEnd,
+  signalExitCode,
+  signalName,
+} from '../../src/bootstrap/program-end';
 
 // Bun's signalCode is null when no signal ended the program.
 // oxlint-disable-next-line unicorn/no-null
@@ -39,6 +45,16 @@ describe('program-end', () => {
 
     it('names a signal number that no signal has by the number', () => {
       expect(programEnd(0, 99)).toEqual({ status: 227, problem: 'ended by signal 99' });
+    });
+  });
+
+  describe('signalExitCode()', () => {
+    it('gives 128 plus the number of a signal given by its name', () => {
+      expect(signalExitCode('SIGTERM')).toBe(143);
+    });
+
+    it('gives 128 plus a signal given by its number', () => {
+      expect(signalExitCode(9)).toBe(137);
     });
   });
 
