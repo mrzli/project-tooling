@@ -28,10 +28,6 @@ function effectsOf(
       shown.push(`err: ${line}`);
     },
     readText: (path) => Promise.resolve(files[path]),
-    readBytes: (path) => {
-      const content = files[path];
-      return Promise.resolve(content === undefined ? undefined : new TextEncoder().encode(content));
-    },
     readTemplateFile: (path) => {
       const content = files[path];
       return Promise.resolve(
@@ -44,6 +40,7 @@ function effectsOf(
     writeText: () => Promise.resolve(),
     removeFile: () => Promise.resolve(),
     removeFolder: () => Promise.resolve(),
+    makeTemporaryFolder: (prefix) => Promise.resolve(`/tmp/${prefix}1`),
     makeLink: () => Promise.resolve(),
     pathKind: (path) =>
       Promise.resolve(path === '/repo' || path === '/repo/.git' ? 'folder' : 'missing'),

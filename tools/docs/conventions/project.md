@@ -9,7 +9,8 @@ This repository's own rules for its tools, beside the general ones in
 - `bin/dev verify` runs, in order:
   1. `sync --check` on this repository: its owned files, owned folders and
      owned `package.json` parts equal the template's (with
-     `tools/docs/conventions/shared/` compared to `.meta`'s), and
+     `tools/docs/conventions/shared/` compared to `.meta`'s), the template's
+     own `tools/docs/conventions/shared/` equals `.meta`'s, and
      `template/sync.json` lists every file of `template/` that exists. It
      does not need `template/` to be committed;
   2. `git diff --check` on the worktree and the index, the format check,
@@ -51,15 +52,11 @@ This repository's own rules for its tools, beside the general ones in
     have `tools/project-tooling.json`. `--only` takes comma-separated folder
     names and limits either list; a name no project has is a usage error
     (exit 2).
-  - This repository is one of them (its main checkout in the list, or any
-    path to it). It is synced in the checkout that runs, on its current
-    branch, with no new branch, and its own uncommitted work stays: only the
-    paths that sync writes must be clean.
   - What it writes: the manifest's owned files, the files of its owned
     folders (and removes the files of those folders that the template
     lacks), and the owned fields and entries of `tools/package.json`, merged
     into the project's own as `.meta`'s `libs sync` merges them. Files are
-    compared and copied as bytes. The template's
+    compared and copied as bytes with their permission bits. The template's
     `tools/docs/conventions/shared/` is not the source of that folder:
     `.meta`'s `templates/library/docs/conventions/shared/` is, found in the
     owner folder, and sync fails with a message when it is missing. It never
@@ -72,21 +69,45 @@ This repository's own rules for its tools, beside the general ones in
     move it, so a sync settles. The marker is written whenever it is
     missing, invalid or records another commit, and the run's other changes
     do not decide it.
-  - Per changed project, in order: a clean working tree is required (else it
-    fails for that project and writes nothing); `git switch -c
-    sync-project-tooling-<short commit>` (not for this repository); write the
-    files; `bun install` in `tools/` when `package.json` changed, to bring
-    `bun.lock` in line; the project's `bin/dev verify`; `git add` and `git
-    commit` of the paths written. When the install or the verify fails, the
-    files stay uncommitted on the new branch for someone to fix, and the
-    project is reported as failed. A failure does not stop the other
-    projects, and makes sync exit 1.
-  - `--check` writes and runs nothing but Git's reading steps, reports the
-    differing projects, and exits 1 when any differs. A marker that is only
-    behind the template commit is no difference; a missing or invalid one is.
+  - Every other project is synced without touching its checkout, which may
+    hold uncommitted work and any branch. Per changed project, in order:
+    1. its main branch is the local `main` or `master`; it fails when it has
+       both or neither, or when the branch
+       `sync-project-tooling-<7-character commit>` exists already;
+    2. `git worktree add --detach` of the main branch in a new folder in the
+       system's temporary folder (`sync-<name>-<random>/<name>`), where the
+       sync is planned; with no change, the worktree is removed and no branch
+       is made;
+    3. `git switch -c` of the sync branch in the worktree; the link
+       `tools/.links/mrzli-jslib` to the owner folder, which the worktree
+       lacks; the files written; `bun install` in `tools/` when
+       `package.json` changed, to bring `bun.lock` in line; the project's
+       `bin/dev verify`; `git add` and `git commit` of the paths written;
+    4. on success, `git worktree remove` and the temporary folder's removal.
+       The branch stays in the project, for someone to merge.
+
+    When a step of 3 fails or throws, the worktree stays with the synced
+    files uncommitted on the branch, and sync reports its path. A failure
+    does not stop the other projects, and makes sync exit 1.
+
+  - This repository is one of them (its main checkout in the list, or any
+    path to it). It is synced in the checkout that runs, on its current
+    branch, with no new branch or worktree, and its own uncommitted work
+    stays: only the paths that sync writes must be clean, ignored files
+    included. It refuses to commit on `main`, `master` or a detached `HEAD`.
+    When the template's `tools/docs/conventions/shared/` differs from
+    `.meta`'s, sync first makes it equal and commits it on that branch, and
+    the projects record that commit. Sync refuses that case when this
+    repository is not among its projects.
+  - `--check` writes nothing, runs only Git's reading steps and `arc
+    projects local`, reports the projects whose checkouts differ, and exits
+    1 when any differs. For this repository, the template's copy of the
+    shared conventions differing from `.meta`'s is a difference too, so
+    `verify` finds it. A marker that is only behind the template commit is
+    no difference; a missing or invalid one is.
   - Choice taken: `.meta`'s `libs sync` neither branches, verifies nor
-    commits, so the branch name, the clean-tree rule and what a failed
-    verify leaves behind are this repository's own.
+    commits, so the worktree, the branch name and what a failed verify
+    leaves behind are this repository's own.
 
 - `bin/dev update-deps [--only <names>] [--check]`:
   1. resolves the newest versions of `template/tools/package.json`'s
@@ -95,14 +116,16 @@ This repository's own rules for its tools, beside the general ones in
      `bunfig.toml`, so exact pins and the three-day `minimumReleaseAge`
      apply (`link:` entries stay);
   2. with `--check`, reports `pkg: old → new` and exits 1 when any is newer;
-  3. otherwise, requires `template/` committed and clean, writes the new
-     pins, regenerates `template/tools/bun.lock` with `bun install
-     --lockfile-only` in a throwaway folder (the stand-in project name
-     `template` stands for `{{name}}` while Bun runs, and goes back), and
-     commits both on the current branch;
-  4. then runs `sync` on the projects, `--only` limiting them, which takes
-     the pins into each project (this repository included) with its own
-     `bun install`, verify and commit.
+  3. otherwise, runs every check that can refuse the sync first: the
+     projects, the template and `.meta`, `template/` committed and clean,
+     and this repository on a branch other than `main` or `master`;
+  4. writes the new pins, regenerates `template/tools/bun.lock` with `bun
+     install --lockfile-only` in a throwaway folder (the stand-in project
+     name `template` stands for `{{name}}` while Bun runs, and goes back),
+     and commits both on the current branch;
+  5. then runs `sync` on the projects, `--only` limiting them, and always on
+     this repository, so that its own verify keeps passing. That takes the
+     pins into each project with its own `bun install`, verify and commit.
 
   A project's own dependencies are left as they are, as the decision for the
   template says.
@@ -123,8 +146,8 @@ verify` after changing it.
   running steps.
 - `src/init.ts`: the policy of `init`: the target checks.
 - `src/run-init.ts`: the order of `init`'s steps.
-- `src/sync.ts`: the policy of `sync`: choosing projects, the branch and
-  commit names, the reports.
+- `src/sync.ts`: the policy of `sync`: choosing projects, the branches it
+  starts from and commits on, the branch and commit names, the reports.
 - `src/run-sync.ts`: the order of `sync`'s steps, for one project and for all.
 - `src/update-deps.ts`: the policy of `update-deps`: the pins, the changes, the
   lockfile's name.

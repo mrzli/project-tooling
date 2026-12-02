@@ -29,12 +29,15 @@ do not: their tooling lives in `~/projects/personal/mrzli-jslib/.meta`.
 - A file added to `template/` goes into `template/sync.json` in the same
   change.
 - `template/tools/docs/conventions/shared/` is a copy of `.meta`'s
-  `templates/library/docs/conventions/shared/`. Edit it there.
+  `templates/library/docs/conventions/shared/`. Edit it there, then
+  `bin/dev sync .` refreshes the copy.
 - Work in progress goes in `.scratch/`. Transient files go in
   `.scratch/temp/`, which Git ignores.
 
 ## Checks
 
 - `bin/dev verify` for every change. It also runs `sync --check` on this
-  repository, which checks that the owned copies equal the template, and runs the template's own verify in a new project
-  copied from it under `.scratch/temp/template-check/`.
+  repository, which checks that the owned copies equal the template and
+  that the template's shared conventions equal `.meta`'s, and runs the
+  template's own verify in a new project copied from it under
+  `.scratch/temp/template-check/`.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 
 import type { Manifest } from '../src/manifest';
-import { manifestCoverage, planOwnedCopies } from '../src/owned-copies';
+import { manifestCoverage, planFileCopies, planOwnedCopies } from '../src/owned-copies';
 
 const manifest: Manifest = {
   files: ['bin/dev'],
@@ -21,10 +21,7 @@ const owned = new Map([
   ['bin/dev', { bytes: bytesOf('dev'), mode: 0o755 }],
   ['tools/src/bootstrap/a.ts', { bytes: bytesOf('a'), mode: 0o644 }],
 ]);
-const equalFiles = new Map([
-  ['bin/dev', bytesOf('dev')],
-  ['tools/src/bootstrap/a.ts', bytesOf('a')],
-]);
+const equalFiles = new Map(owned);
 const input = {
   manifest,
   owned,
@@ -70,7 +67,9 @@ describe('owned-copies', () => {
     it('adds a missing file and updates a different one, with the template mode', () => {
       const actual = planOwnedCopies({
         ...input,
-        projectFiles: new Map([['tools/src/bootstrap/a.ts', bytesOf('changed')]]),
+        projectFiles: new Map([
+          ['tools/src/bootstrap/a.ts', { bytes: bytesOf('changed'), mode: 0o644 }],
+        ]),
       });
       expect(actual.kind === 'plan' ? actual.plan.changes : []).toEqual([
         { kind: 'add', path: 'bin/dev', parts: [] },
@@ -84,7 +83,10 @@ describe('owned-copies', () => {
     it('removes a file of an owned folder that the template lacks', () => {
       const actual = planOwnedCopies({
         ...input,
-        projectFiles: new Map([...equalFiles, ['tools/src/bootstrap/old.ts', bytesOf('o')]]),
+        projectFiles: new Map([
+          ...equalFiles,
+          ['tools/src/bootstrap/old.ts', { bytes: bytesOf('o'), mode: 0o644 }],
+        ]),
       });
       expect(actual.kind === 'plan' ? actual.plan.removals : []).toEqual([
         'tools/src/bootstrap/old.ts',
@@ -94,10 +96,26 @@ describe('owned-copies', () => {
     it('compares as bytes, so a changed line ending differs', () => {
       const actual = planOwnedCopies({
         ...input,
-        projectFiles: new Map([...equalFiles, ['bin/dev', bytesOf('dev\r')]]),
+        projectFiles: new Map([
+          ...equalFiles,
+          ['bin/dev', { bytes: bytesOf('dev\r'), mode: 0o755 }],
+        ]),
       });
       expect(actual.kind === 'plan' ? actual.plan.changes : []).toEqual([
         { kind: 'update', path: 'bin/dev', parts: [] },
+      ]);
+    });
+
+    it('compares the permission bits, and names the mode when only it differs', () => {
+      const actual = planOwnedCopies({
+        ...input,
+        projectFiles: new Map([...equalFiles, ['bin/dev', { bytes: bytesOf('dev'), mode: 0o644 }]]),
+      });
+      expect(actual.kind === 'plan' ? actual.plan.changes : []).toEqual([
+        { kind: 'update', path: 'bin/dev', parts: ['mode'] },
+      ]);
+      expect(actual.kind === 'plan' ? actual.plan.writes : []).toEqual([
+        { path: 'bin/dev', bytes: bytesOf('dev'), mode: 0o755 },
       ]);
     });
 
@@ -133,6 +151,31 @@ describe('owned-copies', () => {
       expect(planOwnedCopies({ ...input, projectPackage: '[' })).toEqual({
         kind: 'problems',
         problems: ['package.json is not valid JSON.'],
+      });
+    });
+  });
+
+  describe('planFileCopies()', () => {
+    it('adds, updates and removes files to make the present ones equal the wanted ones', () => {
+      const wanted = new Map([
+        ['a.md', { bytes: bytesOf('a'), mode: 0o644 }],
+        ['b.md', { bytes: bytesOf('b'), mode: 0o644 }],
+      ]);
+      const present = new Map([
+        ['b.md', { bytes: bytesOf('old'), mode: 0o644 }],
+        ['c.md', { bytes: bytesOf('c'), mode: 0o644 }],
+      ]);
+      expect(planFileCopies(wanted, present)).toEqual({
+        changes: [
+          { kind: 'add', path: 'a.md', parts: [] },
+          { kind: 'update', path: 'b.md', parts: [] },
+          { kind: 'remove', path: 'c.md', parts: [] },
+        ],
+        writes: [
+          { path: 'a.md', bytes: bytesOf('a'), mode: 0o644 },
+          { path: 'b.md', bytes: bytesOf('b'), mode: 0o644 },
+        ],
+        removals: ['c.md'],
       });
     });
   });

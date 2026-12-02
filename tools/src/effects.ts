@@ -64,7 +64,7 @@ export async function writeText(path: string, content: string): Promise<void> {
 const permissionBits = 0o777;
 
 // Reads a file's bytes, or returns undefined when it is missing.
-export async function readBytes(path: string): Promise<Uint8Array | undefined> {
+async function readBytes(path: string): Promise<Uint8Array | undefined> {
   try {
     return await readFile(path);
   } catch (error) {
@@ -107,12 +107,18 @@ export async function removeFolder(path: string): Promise<void> {
   await rm(path, { recursive: true, force: true });
 }
 
+// Makes a new, empty folder in the system's temporary folder, its name
+// starting with prefix, and returns its path.
+export function makeTemporaryFolder(prefix: string): Promise<string> {
+  return mkdtemp(join(tmpdir(), prefix));
+}
+
 // Makes a new, empty folder in the system's temporary folder, calls use with
 // its path, and removes the folder afterward, also when use throws.
 export async function withScratchFolder<Result>(
   use: (folder: string) => Promise<Result>,
 ): Promise<Result> {
-  const folder = await mkdtemp(join(tmpdir(), 'project-tooling-'));
+  const folder = await makeTemporaryFolder('project-tooling-');
   try {
     return await use(folder);
   } finally {

@@ -2,8 +2,14 @@ import { dirname, join } from 'node:path';
 
 import type { Step } from './bootstrap';
 import { loadManifest, TEMPLATE_FOLDER } from './manifest';
-import { findProjects, runSync, type SyncEffects, type SyncPlaces } from './run-sync';
-import { readTemplateCommit } from './template-commit';
+import {
+  prepareSync,
+  selfBranchProblem,
+  type SyncEffects,
+  syncProjects,
+  type SyncPlaces,
+} from './run-sync';
+import { OWNER_LINK, type ProjectQuery } from './sync';
 import {
   depsCommitMessage,
   depsReportLines,
@@ -25,16 +31,14 @@ import {
 // bin/dev update-deps: moves the template's pinned dev dependencies to the
 // newest versions that the template's bunfig.toml allows, as .meta's libs
 // update-deps does, regenerates the template's lockfile, commits both on the
-// current branch, and then syncs the projects, which takes the pins into each
-// project with its verify.
+// current branch, and then syncs the projects, this repository always among
+// them, which takes the pins into each project with its verify.
 
 // What update-deps uses of the outside world, beyond what sync uses.
 export interface UpdateDepsEffects extends SyncEffects {
   // Makes a new, empty folder, calls use with its path, and removes the folder
   // afterward.
   readonly withScratchFolder: <Result>(use: (folder: string) => Promise<Result>) => Promise<Result>;
-  // Makes the path a symbolic link to the target, with the folders it needs.
-  readonly makeLink: (path: string, target: string) => Promise<void>;
 }
 
 // The template's own package.json and the files beside it, relative to the
@@ -42,12 +46,10 @@ export interface UpdateDepsEffects extends SyncEffects {
 const lockfileName = 'bun.lock';
 const bunfigName = 'bunfig.toml';
 
-// The link that the template's package.json has to the libraries, relative to
-// the tools' folder, which Bun resolves while it writes the lockfile.
-const linksPath = '.links/mrzli-jslib';
-
 // Updates the template's pins, then syncs the projects. Returns the exit code:
 // 1 when anything failed, or for a check, when any newer version exists.
+// Every check that can refuse the sync runs before the template's new pins
+// are committed.
 export async function runUpdateDeps(
   places: SyncPlaces,
   args: UpdateDepsArgs,
@@ -90,20 +92,16 @@ export async function runUpdateDeps(
   if (args.check) {
     return 1;
   }
-  // Find the projects before the template changes, so that a wrong --only
-  // leaves it as it is.
-  const projects = await findProjects(
-    places,
-    { paths: [], only: args.only, check: false },
-    effects,
-  );
-  if (projects.kind === 'problem') {
-    effects.err(projects.message);
-    return projects.exitCode;
+  // This repository is always synced, so that its own verify keeps passing.
+  const query: ProjectQuery = { paths: [], only: args.only, withSelf: true };
+  const prepared = await prepareSync(places, query, false, effects);
+  if (prepared.kind === 'problem') {
+    prepared.problems.forEach(effects.err);
+    return prepared.exitCode;
   }
-  const clean = await readTemplateCommit(places.repositoryFolder, 'update-deps', effects);
-  if (clean.kind === 'problem') {
-    effects.err(clean.message);
+  const branch = await selfBranchProblem(places.repositoryFolder, effects);
+  if (branch !== undefined) {
+    effects.err(branch);
     return 1;
   }
   const newPackage = withPins(packageText, changes.changes);
@@ -125,7 +123,7 @@ export async function runUpdateDeps(
     return 1;
   }
   effects.out("Committed the template's new pins on the current branch. Syncing the projects.");
-  return runSync(places, { paths: [], only: args.only, check: false }, effects);
+  return syncProjects(places, query, false, effects);
 }
 
 // The changes that move the registry pins to the newest versions that the
@@ -179,7 +177,7 @@ async function regenerateLock(
     await effects.writeText(join(folder, 'package.json'), fillName(packageText));
     await effects.writeText(join(folder, bunfigName), bunfigText);
     await effects.writeText(join(folder, lockfileName), fillName(lockText));
-    await effects.makeLink(join(folder, linksPath), places.ownerFolder);
+    await effects.makeLink(join(folder, OWNER_LINK), places.ownerFolder);
     const end = await effects.runStepCaptured({
       name: 'bun install --lockfile-only',
       cwd: folder,

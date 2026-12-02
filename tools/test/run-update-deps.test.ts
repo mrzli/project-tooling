@@ -15,9 +15,9 @@ const places: SyncPlaces = {
 
 const manifest = JSON.stringify({
   files: ['tools/bunfig.toml'],
-  folders: [],
+  folders: ['tools/docs/conventions/shared'],
   package: { path: 'tools/package.json', fields: [], objects: ['devDependencies'] },
-  starting: ['tools/package.json'],
+  starting: ['tools/package.json', 'tools/bun.lock'],
 });
 const packageText = JSON.stringify({
   name: '{{name}}-tooling',
@@ -25,11 +25,23 @@ const packageText = JSON.stringify({
 });
 const lockText = '{ "name": "{{name}}-tooling", "oxlint": "1.0.0" }';
 
+// A project's files when they equal the template's, with its marker.
+function projectFiles(folder: string, name: string): [string, string][] {
+  return [
+    [`${folder}/tools/bunfig.toml`, 'bunfig'],
+    [`${folder}/tools/package.json`, packageText.replace('{{name}}', name)],
+    [`${folder}/tools/docs/conventions/shared/style.md`, 'style'],
+    [`${folder}/tools/project-tooling.json`, `{ "commit": "${COMMIT}" }\n`],
+  ];
+}
+
 interface World {
   // The newest version that Bun resolves oxlint to.
   readonly newest: string;
   // Standard output of captured steps, by step name.
   readonly stdout?: Readonly<Record<string, string>>;
+  // Paths that are missing.
+  readonly missing?: readonly string[];
 }
 
 function worldOf(world: World) {
@@ -38,15 +50,29 @@ function worldOf(world: World) {
     ['/repo/template/tools/package.json', packageText],
     ['/repo/template/tools/bunfig.toml', 'bunfig'],
     ['/repo/template/tools/bun.lock', lockText],
-    ['/p/proj/tools/project-tooling.json', '{}'],
+    ['/repo/template/tools/docs/conventions/shared/style.md', 'style'],
+    ['/owner/.meta/templates/library/docs/conventions/shared/style.md', 'style'],
+    ...projectFiles('/repo', 'repo'),
+    ...projectFiles('/p/proj', 'proj'),
   ]);
+  for (const path of world.missing ?? []) {
+    files.delete(path);
+  }
   const shown: string[] = [];
   const steps: string[] = [];
   const stdout: Readonly<Record<string, string>> = {
+    'git rev-parse': '/repo/.git\n',
     'git log of the template': `${COMMIT}\n`,
+    'git branch --show-current': 'template\n',
+    'git for-each-ref': 'refs/heads/main\n',
     'arc projects local': '/p/proj\n',
     ...world.stdout,
   };
+  const below = (folder: string) =>
+    [...files.keys()]
+      .filter((path) => path.startsWith(`${folder}/`))
+      .map((path) => path.slice(folder.length + 1))
+      .toSorted();
   const effects: UpdateDepsEffects = {
     out: (line) => {
       shown.push(`out: ${line}`);
@@ -55,22 +81,36 @@ function worldOf(world: World) {
       shown.push(`err: ${line}`);
     },
     readText: (path) => Promise.resolve(files.get(path)),
-    readBytes: () => Promise.resolve(undefined),
-    readTemplateFile: () => Promise.resolve(undefined),
-    writeFile: () => Promise.resolve(),
+    readTemplateFile: (path) => {
+      const content = files.get(path);
+      return Promise.resolve(
+        content === undefined
+          ? undefined
+          : { bytes: new TextEncoder().encode(content), mode: 0o644 },
+      );
+    },
+    writeFile: (path, bytes) => {
+      files.set(path, new TextDecoder().decode(bytes));
+      return Promise.resolve();
+    },
     writeText: (path, content) => {
       files.set(path, content);
       return Promise.resolve();
     },
     removeFile: () => Promise.resolve(),
-    listFiles: () => Promise.resolve([]),
+    removeFolder: () => Promise.resolve(),
+    makeTemporaryFolder: (prefix) => Promise.resolve(`/tmp/${prefix}1`),
+    listFiles: (folder) => Promise.resolve(below(folder)),
     pathKind: () => Promise.resolve('missing'),
     makeLink: (path, target) => {
       steps.push(`link ${path} -> ${target}`);
       return Promise.resolve();
     },
     withScratchFolder: (use) => use('/scratch'),
-    runStep: () => Promise.resolve({ status: 0, problem: undefined }),
+    runStep: (step: Step) => {
+      steps.push(`${step.cwd}: ${step.argv.join(' ')}`);
+      return Promise.resolve({ status: 0, problem: undefined });
+    },
     runStepCaptured: (step: Step) => {
       steps.push(step.argv.join(' '));
       // Bun's resolution writes the newest version into the package.json, and
@@ -127,6 +167,28 @@ describe('run-update-deps', () => {
       expect(world.shown.at(-1)).toContain('uncommitted or ignored files under template/');
     });
 
+    it('leaves the template as it is when .meta is missing', async () => {
+      const world = worldOf({
+        newest: '1.1.0',
+        missing: ['/owner/.meta/templates/library/docs/conventions/shared/style.md'],
+      });
+      expect(await runUpdateDeps(places, { only: undefined, check: false }, world.effects)).toBe(1);
+      expect(world.files.get('/repo/template/tools/package.json')).toBe(packageText);
+      expect(world.steps.join('\n')).not.toContain('git commit');
+      expect(world.shown.at(-1)).toContain('is missing or empty');
+    });
+
+    it('leaves the template as it is on the main branch', async () => {
+      const world = worldOf({
+        newest: '1.1.0',
+        stdout: { 'git branch --show-current': 'master\n' },
+      });
+      expect(await runUpdateDeps(places, { only: undefined, check: false }, world.effects)).toBe(1);
+      expect(world.files.get('/repo/template/tools/package.json')).toBe(packageText);
+      expect(world.steps.join('\n')).not.toContain('git commit');
+      expect(world.shown.at(-1)).toContain('on its main branch master');
+    });
+
     it('leaves the template as it is when --only names an unknown project', async () => {
       const world = worldOf({ newest: '1.1.0' });
       expect(await runUpdateDeps(places, { only: ['other'], check: false }, world.effects)).toBe(2);
@@ -150,10 +212,15 @@ describe('run-update-deps', () => {
       expect(
         world.steps.some((step) => step.startsWith('git commit --quiet -m Update the template')),
       ).toBe(true);
-      // The sync of the projects follows the commit.
+      // The sync of the projects follows the commit, and syncs this
+      // repository too, though --only does not name it.
       expect(world.steps.lastIndexOf('arc projects local')).toBeGreaterThan(
         world.steps.findIndex((step) => step.startsWith('git commit')),
       );
+      expect(world.steps).toContain(
+        'git status --porcelain --untracked-files=all --ignored -- tools/package.json tools/bun.lock',
+      );
+      expect(world.steps).toContain('/repo/tools: /runtime/bun install');
     });
   });
 });

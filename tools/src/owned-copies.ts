@@ -6,7 +6,7 @@ import type { TemplateFile } from './project-files';
 // must write or remove to make the project's owned files, owned folders and
 // owned package.json parts equal the template's, and whether the manifest
 // lists every file of the template. Pure: run-sync.ts reads and writes the
-// files. Files are compared as bytes.
+// files. Files are compared as bytes and permission bits.
 
 export const CHANGE_KINDS = ['add', 'update', 'remove'] as const;
 export type ChangeKind = (typeof CHANGE_KINDS)[number];
@@ -28,14 +28,18 @@ export interface OwnedWrite {
   readonly mode: number;
 }
 
-// What makes the project's owned copies equal to the template's.
-export interface OwnedPlan {
+// What makes a set of files equal to another, sorted by path.
+export interface FilesPlan {
   // Every file that differs, by path.
   readonly changes: readonly OwnedChange[];
   // The files to write, which are the added and updated ones.
   readonly writes: readonly OwnedWrite[];
   // The files to remove, by path.
   readonly removals: readonly string[];
+}
+
+// What makes the project's owned copies equal to the template's.
+export interface OwnedPlan extends FilesPlan {
   // Whether the package.json changes, so that its lockfile needs an update.
   readonly packageChanged: boolean;
 }
@@ -70,29 +74,43 @@ export interface OwnedCopiesInput {
   readonly templatePackage: string;
   // The project's files among the owned files and below the owned folders, by
   // path.
-  readonly projectFiles: ReadonlyMap<string, Uint8Array>;
+  readonly projectFiles: ReadonlyMap<string, TemplateFile>;
   // The project's package.json, or undefined when it is missing.
   readonly projectPackage: string | undefined;
   // The mode of a new package.json, which the template's gives.
   readonly packageMode: number;
 }
 
+// The changes that make the files present equal to the wanted ones, by path:
+// a wanted file that is missing is added, one whose bytes or permission bits
+// differ is updated, and a present file that is not wanted is removed. A file
+// whose bytes are equal and whose mode differs reports the part mode.
+export function planFileCopies(
+  wanted: ReadonlyMap<string, TemplateFile>,
+  present: ReadonlyMap<string, TemplateFile>,
+): FilesPlan {
+  const changes: OwnedChange[] = [];
+  const writes: OwnedWrite[] = [];
+  for (const [path, file] of wanted) {
+    const found = present.get(path);
+    if (found === undefined) {
+      changes.push({ kind: 'add', path, parts: [] });
+      writes.push({ path, ...file });
+    } else if (!equalBytes(found.bytes, file.bytes) || found.mode !== file.mode) {
+      const parts = equalBytes(found.bytes, file.bytes) ? ['mode'] : [];
+      changes.push({ kind: 'update', path, parts });
+      writes.push({ path, ...file });
+    }
+  }
+  const removals = [...present.keys()].filter((path) => !wanted.has(path));
+  changes.push(...removals.map((path): OwnedChange => ({ kind: 'remove', path, parts: [] })));
+  return sortedPlan({ changes, writes, removals });
+}
+
 // The changes that make the project's owned copies equal to the template's,
 // or the problem: a project package.json that is missing or cannot be merged.
 export function planOwnedCopies(input: OwnedCopiesInput): OwnedPlanOutcome {
   const { manifest, owned, templatePackage, projectFiles, projectPackage, packageMode } = input;
-  const changes: OwnedChange[] = [];
-  const writes: OwnedWrite[] = [];
-  for (const [path, file] of owned) {
-    const present = projectFiles.get(path);
-    if (present === undefined || !equalBytes(present, file.bytes)) {
-      changes.push({ kind: present === undefined ? 'add' : 'update', path, parts: [] });
-      writes.push({ path, ...file });
-    }
-  }
-  const removals = [...projectFiles.keys()].filter((path) => !owned.has(path));
-  changes.push(...removals.map((path): OwnedChange => ({ kind: 'remove', path, parts: [] })));
-
   if (projectPackage === undefined) {
     return { kind: 'problems', problems: [`${manifest.package.path} is missing`] };
   }
@@ -100,23 +118,33 @@ export function planOwnedCopies(input: OwnedCopiesInput): OwnedPlanOutcome {
   if (merged.kind === 'problem') {
     return { kind: 'problems', problems: [merged.message] };
   }
+  const files = planFileCopies(owned, projectFiles);
   const packageChanged = merged.changed.length > 0;
-  if (packageChanged) {
-    changes.push({ kind: 'update', path: manifest.package.path, parts: merged.changed });
-    writes.push({
-      path: manifest.package.path,
-      bytes: new TextEncoder().encode(merged.text),
-      mode: packageMode,
-    });
-  }
+  const plan = packageChanged
+    ? sortedPlan({
+        changes: [
+          ...files.changes,
+          { kind: 'update', path: manifest.package.path, parts: merged.changed },
+        ],
+        writes: [
+          ...files.writes,
+          {
+            path: manifest.package.path,
+            bytes: new TextEncoder().encode(merged.text),
+            mode: packageMode,
+          },
+        ],
+        removals: files.removals,
+      })
+    : files;
+  return { kind: 'plan', plan: { ...plan, packageChanged } };
+}
+
+function sortedPlan(plan: FilesPlan): FilesPlan {
   return {
-    kind: 'plan',
-    plan: {
-      changes: changes.toSorted((left, right) => compare(left.path, right.path)),
-      writes: writes.toSorted((left, right) => compare(left.path, right.path)),
-      removals: removals.toSorted(compare),
-      packageChanged,
-    },
+    changes: plan.changes.toSorted((left, right) => compare(left.path, right.path)),
+    writes: plan.writes.toSorted((left, right) => compare(left.path, right.path)),
+    removals: plan.removals.toSorted(compare),
   };
 }
 

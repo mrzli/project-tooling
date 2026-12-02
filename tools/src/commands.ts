@@ -48,14 +48,16 @@ export const sync = {
   summary: 'Sync what the template owns into each project',
   description:
     "Make each project's files that the template owns equal to the template's, as template/sync.json says: the owned files and folders, such as the configuration, tools/AGENTS.md, src/dev.ts and src/bootstrap/, and the owned fields and entries of tools/package.json. The project keeps its own name, dependencies and other scripts and dev dependencies, and its starting files, which sync never touches. tools/docs/conventions/shared/ comes from .meta's library template in the owner folder, so sync fails with a message when .meta is missing. It removes the files of an owned folder that the template lacks.\n\n" +
-    'Projects are the local repositories that arc projects local lists and that have the marker file tools/project-tooling.json: all of them, or those that --only names. Folders given as arguments are synced instead, with or without a marker, so that a project moved onto the template by hand gets its first one. This repository is a project too, and is synced on its current branch.\n\n' +
-    'Each changed project gets a new branch sync-project-tooling-<commit>, with the files written, its lockfile updated by bun install when package.json changed, the marker file recording the newest commit of this repository that changed template/ its bin/dev verify, and a commit. A project with uncommitted changes is not touched. When its verify fails, the files stay uncommitted on the new branch. Refuses, and writes nothing, when this repository has uncommitted or ignored files under template/. A failing project does not stop the others, and makes sync exit 1.',
+    'Projects are the local repositories that arc projects local lists and that have the marker file tools/project-tooling.json: all of them, or those that --only names. Folders given as arguments are synced instead, with or without a marker, so that a project moved onto the template by hand gets its first one.\n\n' +
+    'Each other project is synced without touching its checkout: in a new Git worktree in a temporary folder, on a new branch sync-project-tooling-<commit> from its main branch (main or master), with the files written, its lockfile updated by bun install when package.json changed, the marker file recording the newest commit of this repository that changed template/, its bin/dev verify, and a commit. On success the worktree is removed and the branch stays in the project. When a step fails, the worktree stays with the synced files uncommitted, and sync reports its path. A project whose sync branch exists already, or that has both main and master or neither, is refused.\n\n' +
+    'This repository is a project too. It is synced in the checkout that runs, on its current branch, which must not be main or master, and only the paths that sync writes must be clean. Its sync first refreshes template/tools/docs/conventions/shared/ from .meta and commits it, when they differ.\n\n' +
+    'Refuses, and writes nothing, when this repository has uncommitted or ignored files under template/. A failing project does not stop the others, and makes sync exit 1.',
   options: {
     only: onlyOption,
     check: {
       long: 'check',
       description:
-        'Write and run nothing, list the projects that differ, and exit 1 when any does. A marker file behind this repository is not a difference.',
+        "Write nothing, run only Git's reading steps and arc projects local, list the projects that differ in their checkouts, and exit 1 when any does. For this repository, a template copy of the shared conventions that differs from .meta's is a difference too. A marker file behind this repository is not.",
     },
   },
   arguments: {
@@ -76,12 +78,12 @@ export const updateDeps = {
   name: 'update-deps',
   summary: "Update the template's pins and sync the projects",
   description:
-    "Move the template's pinned dev dependencies to the newest versions that the template's bunfig.toml allows: exact pins and its minimum release age. Updates template/tools/package.json, regenerates template/tools/bun.lock with Bun, and commits both on the current branch. Then syncs the projects, this repository included, as sync does, which takes the new pins into each project with its bun install, its verify, and its own branch and commit. A project's own dependencies stay as they are.\n\n" +
-    'Refuses, and changes nothing, when this repository has uncommitted or ignored files under template/. A failing project, including a failed verify, is reported at the end without stopping the rest, and makes it exit 1.',
+    "Move the template's pinned dev dependencies to the newest versions that the template's bunfig.toml allows: exact pins and its minimum release age. Updates template/tools/package.json, regenerates template/tools/bun.lock with Bun, and commits both on the current branch, which must not be main or master. Then syncs the projects as sync does, always this repository among them, which takes the new pins into each project with its bun install, its verify, and its own branch and commit. A project's own dependencies stay as they are.\n\n" +
+    'Refuses, and changes nothing, when any check that the sync needs fails first, such as when this repository has uncommitted or ignored files under template/ or .meta is missing. A failing project, including a failed verify, is reported at the end without stopping the rest, and makes it exit 1.',
   options: {
     only: {
       ...onlyOption,
-      description: `${onlyOption.description} It limits the projects that are synced, not the template.`,
+      description: `${onlyOption.description} It limits the projects that are synced, not the template, and this repository is always synced.`,
     },
     check: {
       long: 'check',

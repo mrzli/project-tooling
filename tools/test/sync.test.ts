@@ -2,8 +2,10 @@ import { describe, expect, it } from 'bun:test';
 
 import {
   branchName,
+  branchRefs,
   changeLines,
   commitMessage,
+  currentBranchProblem,
   failureLines,
   markerChanges,
   onlyNames,
@@ -12,8 +14,10 @@ import {
   projectReportLines,
   projectsOf,
   selectProjects,
+  sharedCommitMessage,
   shortCommit,
   summaryLine,
+  syncBase,
   unknownProjectMessage,
 } from '../src/sync';
 
@@ -77,8 +81,21 @@ describe('sync', () => {
     });
 
     it('selects all projects, or those named', () => {
-      expect(selectProjects(projects, undefined)).toEqual(projects);
-      expect(selectProjects(projects, ['b'])).toEqual([{ name: 'b', folder: '/p/b', self: false }]);
+      expect(selectProjects(projects, undefined, false)).toEqual(projects);
+      expect(selectProjects(projects, ['b'], false)).toEqual([
+        { name: 'b', folder: '/p/b', self: false },
+      ]);
+    });
+
+    it('keeps this repository too when asked, whatever the names say', () => {
+      const self: Project = { name: 'me', folder: '/p/me', self: true };
+      expect(selectProjects([...projects, self], ['b'], true)).toEqual([
+        { name: 'b', folder: '/p/b', self: false },
+        self,
+      ]);
+      expect(selectProjects([...projects, self], ['b'], false)).toEqual([
+        { name: 'b', folder: '/p/b', self: false },
+      ]);
     });
   });
 
@@ -97,6 +114,61 @@ describe('sync', () => {
       ).toBe(
         'Sync the tooling with project-tooling at 0123456\n\nupdated bin/dev\nupdated tools/package.json (type)',
       );
+    });
+
+    it('lists the changes in the message of a refresh of the shared conventions', () => {
+      expect(
+        sharedCommitMessage([
+          { kind: 'add', path: 'template/tools/docs/conventions/shared/a.md', parts: [] },
+        ]),
+      ).toBe(
+        "Refresh the template's shared conventions from .meta\n\nadded template/tools/docs/conventions/shared/a.md",
+      );
+    });
+  });
+
+  describe('currentBranchProblem()', () => {
+    it('accepts a branch other than the main ones', () => {
+      expect(currentBranchProblem('template\n')).toBeUndefined();
+    });
+
+    it('refuses main, master and a detached HEAD', () => {
+      expect(currentBranchProblem('main\n')).toContain('on its main branch main');
+      expect(currentBranchProblem('master\n')).toContain('on its main branch master');
+      expect(currentBranchProblem('\n')).toContain('no current branch');
+    });
+  });
+
+  describe('branchRefs() and syncBase()', () => {
+    const branch = branchName(COMMIT);
+
+    it('asks for the main branches and the sync branch', () => {
+      expect(branchRefs(branch)).toEqual([
+        'refs/heads/main',
+        'refs/heads/master',
+        'refs/heads/sync-project-tooling-0123456',
+      ]);
+    });
+
+    it('starts from the one main branch there is', () => {
+      expect(syncBase('refs/heads/master\n', branch)).toEqual({ kind: 'base', base: 'master' });
+      expect(syncBase('refs/heads/main\n', branch)).toEqual({ kind: 'base', base: 'main' });
+    });
+
+    it('refuses both main branches, neither, or a sync branch that exists', () => {
+      expect(syncBase('refs/heads/main\nrefs/heads/master\n', branch)).toEqual({
+        kind: 'problem',
+        message:
+          'It has both a main and a master branch, so the branch to start the sync branch from is unclear.',
+      });
+      expect(syncBase('', branch)).toEqual({
+        kind: 'problem',
+        message: 'It has neither a main nor a master branch to start the sync branch from.',
+      });
+      expect(syncBase(`refs/heads/main\nrefs/heads/${branch}\n`, branch)).toEqual({
+        kind: 'problem',
+        message: `The branch ${branch} exists already. Merge or delete it, then sync again.`,
+      });
     });
   });
 

@@ -37,7 +37,7 @@ const SOURCE_FILES: Readonly<Record<string, string>> = {
   '/repo/template/tools/package.json': templatePackage,
   '/repo/template/tools/src/run-dev.ts': 'run',
   '/repo/template/tools/src/bootstrap/index.ts': 'index',
-  '/repo/template/tools/docs/conventions/shared/old.md': 'stale copy in the template',
+  '/repo/template/tools/docs/conventions/shared/code-style.md': 'style',
   '/owner/.meta/templates/library/docs/conventions/shared/code-style.md': 'style',
 };
 
@@ -58,16 +58,23 @@ interface World {
   readonly stdout?: Readonly<Record<string, string>>;
   // Names of steps that fail, captured or not.
   readonly failing?: readonly string[];
+  // A path whose writing throws.
+  readonly throwing?: string;
 }
+
+// Where the worktree of the project proj is.
+const WORKTREE = '/tmp/sync-proj-1/proj';
 
 function worldOf(world: World = {}) {
   const files = new Map(Object.entries(world.files ?? { ...SOURCE_FILES, ...SYNCED }));
   const shown: string[] = [];
   const steps: string[] = [];
-  const stdout: Readonly<Record<string, string>> = {
+  const stdout: Record<string, string> = {
     'git rev-parse': '/repo/.git\n',
     'arc projects local': '/p/proj\n/p/plain\n/repo\n',
     'git log of the template': `${COMMIT}\n`,
+    'git branch --show-current': 'template\n',
+    'git for-each-ref': 'refs/heads/main\n',
     ...world.stdout,
   };
   const kinds: Readonly<Record<string, PathKind>> = {
@@ -79,6 +86,15 @@ function worldOf(world: World = {}) {
   };
   const failing = world.failing ?? [];
   const text = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
+  const below = (folder: string) =>
+    [...files.keys()].filter((path) => path.startsWith(`${folder}/`));
+  const write = (path: string, content: string) => {
+    if (path === world.throwing) {
+      return Promise.reject(new Error(`could not write ${path}`));
+    }
+    files.set(path, content);
+    return Promise.resolve();
+  };
   const effects: SyncEffects = {
     out: (line) => {
       shown.push(`out: ${line}`);
@@ -87,10 +103,6 @@ function worldOf(world: World = {}) {
       shown.push(`err: ${line}`);
     },
     readText: (path) => Promise.resolve(files.get(path)),
-    readBytes: (path) => {
-      const content = files.get(path);
-      return Promise.resolve(content === undefined ? undefined : new TextEncoder().encode(content));
-    },
     readTemplateFile: (path) => {
       const content = files.get(path);
       return Promise.resolve(
@@ -99,32 +111,40 @@ function worldOf(world: World = {}) {
           : { bytes: new TextEncoder().encode(content), mode: 0o644 },
       );
     },
-    writeFile: (path, bytes) => {
-      files.set(path, text(bytes));
-      return Promise.resolve();
-    },
-    writeText: (path, content) => {
-      files.set(path, content);
-      return Promise.resolve();
-    },
+    writeFile: (path, bytes) => write(path, text(bytes)),
+    writeText: write,
     removeFile: (path) => {
       files.delete(path);
       return Promise.resolve();
     },
+    // Keeps the files here, so that the tests can read what was written.
+    removeFolder: (path) => {
+      steps.push(`remove ${path}`);
+      return Promise.resolve();
+    },
+    makeTemporaryFolder: (prefix) => Promise.resolve(`/tmp/${prefix}1`),
+    makeLink: (path, target) => {
+      steps.push(`link ${path} -> ${target}`);
+      return Promise.resolve();
+    },
     listFiles: (folder) =>
       Promise.resolve(
-        [...files.keys()]
-          .filter((path) => path.startsWith(`${folder}/`))
+        below(folder)
           .map((path) => path.slice(folder.length + 1))
           .toSorted(),
       ),
     pathKind: (path) => Promise.resolve(kinds[path] ?? 'missing'),
     runStepCaptured: (step: Step) => {
       steps.push(`${step.cwd}: ${step.argv.join(' ')}`);
-      return Promise.resolve({
-        problem: failing.includes(step.name) ? `${step.name} failed` : undefined,
-        stdout: stdout[step.name] ?? '',
-      });
+      const problem = failing.includes(step.name) ? `${step.name} failed` : undefined;
+      // A new worktree holds the files of the project's checkout.
+      if (step.name === 'git worktree add' && problem === undefined) {
+        const worktree = step.argv.at(-2) ?? '';
+        for (const path of below(step.cwd)) {
+          files.set(`${worktree}${path.slice(step.cwd.length)}`, files.get(path) ?? '');
+        }
+      }
+      return Promise.resolve({ problem, stdout: stdout[step.name] ?? '' });
     },
     runStep: (step: Step): Promise<ProgramEnd> => {
       steps.push(`${step.cwd}: ${step.argv.join(' ')}`);
@@ -135,11 +155,33 @@ function worldOf(world: World = {}) {
       );
     },
   };
-  return { files, shown, steps, effects };
+  // The files below a folder, by path relative to it.
+  const filesOf = (folder: string) =>
+    Object.fromEntries(below(folder).map((path) => [path.slice(folder.length), files.get(path)]));
+  return { files, filesOf, shown, steps, effects };
 }
 
 const sync: SyncArgs = { paths: [], only: undefined, check: false };
 const check: SyncArgs = { ...sync, check: true };
+
+// A project whose checkout drifted from the template in every way.
+const DRIFTED: Readonly<Record<string, string>> = {
+  ...SOURCE_FILES,
+  ...SYNCED,
+  '/p/proj/bin/dev': 'changed',
+  '/p/proj/tools/src/bootstrap/extra.ts': 'extra',
+  '/p/proj/tools/docs/conventions/shared/code-style.md': 'old style',
+  '/p/proj/tools/package.json': JSON.stringify({
+    name: 'proj-tooling',
+    type: 'module',
+    devDependencies: { oxlint: '1.0.0', own: '1.0.0' },
+  }),
+};
+
+// This repository's files when they equal SYNCED's.
+const SELF: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.entries(SYNCED).map(([path, content]) => [path.replace('/p/proj', '/repo'), content]),
+);
 
 describe('run-sync', () => {
   describe('runSync() with --check', () => {
@@ -169,9 +211,10 @@ describe('run-sync', () => {
         'out:   extra tools/src/bootstrap/extra.ts',
         'out: 1 of 1 project differs from the template.',
       ]);
-      expect(world.steps.every((step) => step.includes('rev-parse') || step.includes('arc'))).toBe(
-        true,
-      );
+      expect(world.steps).toEqual([
+        '/repo: git rev-parse --path-format=absolute --git-common-dir',
+        '/work: arc projects local',
+      ]);
     });
 
     it('reports a missing marker as a difference', async () => {
@@ -198,121 +241,80 @@ describe('run-sync', () => {
       expect(world.shown).toContain('out:   differs tools/docs/conventions/shared/code-style.md');
     });
 
+    it("reports this repository's template copy of the shared conventions when it differs from .meta's", async () => {
+      const world = worldOf({
+        files: {
+          ...SOURCE_FILES,
+          ...SELF,
+          '/repo/template/tools/docs/conventions/shared/code-style.md': 'old style',
+          '/repo/template/tools/docs/conventions/shared/gone.md': 'gone',
+        },
+        kinds: { '/repo': 'folder', '/repo/.git': 'folder' },
+      });
+      expect(await runSync(places, { ...check, paths: ['/repo'] }, world.effects)).toBe(1);
+      expect(world.shown).toEqual([
+        'out: == repo',
+        'out:   differs template/tools/docs/conventions/shared/code-style.md',
+        'out:   extra template/tools/docs/conventions/shared/gone.md',
+        'out: 1 of 1 project differs from the template.',
+      ]);
+    });
+
     it('does not require the template to be committed', async () => {
       const world = worldOf({ stdout: { 'git status of the template': '?? template/x\n' } });
       expect(await runSync(places, check, world.effects)).toBe(0);
     });
   });
 
-  describe('runSync() without --check', () => {
-    function drifted() {
-      return worldOf({
-        files: {
-          ...SOURCE_FILES,
-          ...SYNCED,
-          '/p/proj/bin/dev': 'changed',
-          '/p/proj/tools/src/bootstrap/extra.ts': 'extra',
-          '/p/proj/tools/docs/conventions/shared/code-style.md': 'old style',
-          '/p/proj/tools/package.json': JSON.stringify({
-            name: 'proj-tooling',
-            type: 'module',
-            devDependencies: { oxlint: '1.0.0', own: '1.0.0' },
-          }),
-        },
-      });
-    }
-
-    it('reverts the owned files on a new branch, runs bun install and verify, and commits', async () => {
-      const world = drifted();
+  describe('runSync() on another project', () => {
+    it("syncs in a new worktree on a new branch from the main branch, and leaves the project's checkout as it is", async () => {
+      const world = worldOf({ files: DRIFTED });
+      const checkout = world.filesOf('/p/proj');
       expect(await runSync(places, sync, world.effects)).toBe(0);
-      expect(world.files.get('/p/proj/bin/dev')).toBe('dev');
-      expect(world.files.has('/p/proj/tools/src/bootstrap/extra.ts')).toBe(false);
-      expect(world.files.get('/p/proj/tools/docs/conventions/shared/code-style.md')).toBe('style');
-      expect(world.files.has('/p/proj/tools/docs/conventions/shared/old.md')).toBe(false);
-      expect(world.files.get('/p/proj/tools/src/run-dev.ts')).toBe('own program');
-      expect(world.files.get('/p/proj/tools/project-tooling.json')).toBe(markerText(COMMIT));
-      expect(
-        JSON.parse(world.files.get('/p/proj/tools/package.json') ?? '').devDependencies,
-      ).toEqual({
+      expect(world.filesOf('/p/proj')).toEqual(checkout);
+      const synced = world.filesOf(WORKTREE);
+      expect(synced['/bin/dev']).toBe('dev');
+      expect(synced['/tools/src/bootstrap/extra.ts']).toBeUndefined();
+      expect(synced['/tools/docs/conventions/shared/code-style.md']).toBe('style');
+      expect(synced['/tools/src/run-dev.ts']).toBe('own program');
+      expect(synced['/tools/project-tooling.json']).toBe(markerText(COMMIT));
+      expect(JSON.parse(synced['/tools/package.json'] ?? '').devDependencies).toEqual({
         oxlint: '2.0.0',
         own: '1.0.0',
       });
-      const project = world.steps.filter((step) => step.startsWith('/p/proj'));
-      expect(project.slice(0, 4)).toEqual([
-        '/p/proj: git status --porcelain --untracked-files=all',
-        '/p/proj: git switch -c sync-project-tooling-0123456',
-        '/p/proj/tools: /runtime/bun install',
-        '/p/proj: /p/proj/bin/dev verify',
+      const touched =
+        'bin/dev tools/docs/conventions/shared/code-style.md tools/package.json tools/src/bootstrap/extra.ts tools/project-tooling.json tools/bun.lock';
+      expect(
+        world.steps.filter((step) => !step.startsWith('/repo') && !step.startsWith('/work')),
+      ).toEqual([
+        '/p/proj: git for-each-ref --format=%(refname) refs/heads/main refs/heads/master refs/heads/sync-project-tooling-0123456',
+        `/p/proj: git worktree add --quiet --detach ${WORKTREE} main`,
+        `${WORKTREE}: git switch --quiet -c sync-project-tooling-0123456`,
+        `link ${WORKTREE}/tools/.links/mrzli-jslib -> /owner`,
+        `${WORKTREE}/tools: /runtime/bun install`,
+        `${WORKTREE}: ${WORKTREE}/bin/dev verify`,
+        `${WORKTREE}: git add --all -- ${touched}`,
+        `${WORKTREE}: git commit --quiet -m Sync the tooling with project-tooling at 0123456\n\nupdated bin/dev\nupdated tools/docs/conventions/shared/code-style.md\nupdated tools/package.json (devDependencies.oxlint)\nremoved tools/src/bootstrap/extra.ts\nupdated tools/project-tooling.json (records 0123456) -- ${touched}`,
+        `/p/proj: git worktree remove --force ${WORKTREE}`,
+        'remove /tmp/sync-proj-1',
       ]);
-      expect(project[4]).toBe(
-        '/p/proj: git add --all -- bin/dev tools/docs/conventions/shared/code-style.md tools/package.json tools/src/bootstrap/extra.ts tools/project-tooling.json tools/bun.lock',
-      );
-      expect(project[5]).toContain(
-        'git commit --quiet -m Sync the tooling with project-tooling at 0123456',
-      );
-      expect(world.shown.at(-1)).toBe('out: Synced 1 of 1 project with the template.');
+      expect(world.shown.slice(-2)).toEqual([
+        'out:   committed on the new branch sync-project-tooling-0123456',
+        'out: Synced 1 of 1 project with the template.',
+      ]);
     });
 
-    it('does not touch a project with uncommitted changes, and fails', async () => {
-      const world = drifted();
-      const before = new Map(world.files);
-      const dirty = await runSync(places, sync, {
-        ...world.effects,
-        runStepCaptured: (step) =>
-          step.name === 'git status'
-            ? Promise.resolve({ problem: undefined, stdout: ' M tools/a.ts\n' })
-            : world.effects.runStepCaptured(step),
-      });
-      expect(dirty).toBe(1);
-      expect(world.files).toEqual(before);
-      expect(world.shown.join('\n')).toContain('proj: It has uncommitted changes');
-      expect(world.steps.join('\n')).not.toContain('git switch');
-    });
-
-    it('leaves the files uncommitted on the branch when the verify fails', async () => {
+    it("syncs from the main branch, whatever the project's checkout holds", async () => {
       const world = worldOf({
-        files: { ...SOURCE_FILES, ...SYNCED, '/p/proj/bin/dev': 'changed' },
-        failing: ["the project's bin/dev verify"],
+        files: { ...SOURCE_FILES, ...SYNCED, '/p/proj/tools/src/run-dev.ts': 'work in progress' },
+        stdout: { 'git status': ' M tools/src/run-dev.ts\n' },
       });
-      expect(await runSync(places, sync, world.effects)).toBe(1);
-      expect(world.files.get('/p/proj/bin/dev')).toBe('dev');
-      expect(world.steps.join('\n')).not.toContain('git commit');
-      expect(world.shown.join('\n')).toContain(
-        'verify failed on the new branch sync-project-tooling-0123456',
-      );
-    });
-
-    it('stops before any project when .meta is missing', async () => {
-      const {
-        ['/owner/.meta/templates/library/docs/conventions/shared/code-style.md']: _style,
-        ...rest
-      } = SOURCE_FILES;
-      const world = worldOf({ files: { ...rest, ...SYNCED, '/p/proj/bin/dev': 'changed' } });
-      expect(await runSync(places, sync, world.effects)).toBe(1);
-      expect(world.shown.join('\n')).toContain(
-        'is missing or empty. sync copies tools/docs/conventions/shared/ from .meta',
-      );
-      expect(world.files.get('/p/proj/bin/dev')).toBe('changed');
-    });
-
-    it('refuses when the template has uncommitted or ignored files', async () => {
-      const world = worldOf({
-        files: { ...SOURCE_FILES, ...SYNCED, '/p/proj/bin/dev': 'changed' },
-        stdout: { 'git status of the template': '!! template/x\n' },
-      });
-      expect(await runSync(places, sync, world.effects)).toBe(1);
-      expect(world.shown.join('\n')).toContain('uncommitted or ignored files under template/');
-      expect(world.files.get('/p/proj/bin/dev')).toBe('changed');
-    });
-
-    it('records the commit in a marker that is only behind, with no other change', async () => {
-      const world = worldOf();
       expect(await runSync(places, sync, world.effects)).toBe(0);
-      expect(world.files.get('/p/proj/tools/project-tooling.json')).toBe(markerText(COMMIT));
-      expect(world.steps.join('\n')).not.toContain('bun install');
+      expect(world.steps.join('\n')).not.toContain('/p/proj: git status');
+      expect(world.files.get('/p/proj/tools/src/run-dev.ts')).toBe('work in progress');
     });
 
-    it('is up to date when the marker records the commit', async () => {
+    it('removes the worktree and makes no branch when the main branch is up to date', async () => {
       const world = worldOf({
         files: {
           ...SOURCE_FILES,
@@ -327,35 +329,222 @@ describe('run-sync', () => {
         'out: The project matches the template.',
       ]);
       expect(world.steps.join('\n')).not.toContain('git switch');
+      expect(world.steps.slice(-2)).toEqual([
+        `/p/proj: git worktree remove --force ${WORKTREE}`,
+        'remove /tmp/sync-proj-1',
+      ]);
+    });
+
+    it('refuses when the sync branch exists already, before making a worktree', async () => {
+      const world = worldOf({
+        files: DRIFTED,
+        stdout: {
+          'git for-each-ref': 'refs/heads/main\nrefs/heads/sync-project-tooling-0123456\n',
+        },
+      });
+      expect(await runSync(places, sync, world.effects)).toBe(1);
+      expect(world.shown.join('\n')).toContain(
+        'proj: The branch sync-project-tooling-0123456 exists already.',
+      );
+      expect(world.steps.join('\n')).not.toContain('git worktree');
+    });
+
+    it('refuses a project with neither a main nor a master branch', async () => {
+      const world = worldOf({ files: DRIFTED, stdout: { 'git for-each-ref': '' } });
+      expect(await runSync(places, sync, world.effects)).toBe(1);
+      expect(world.shown.join('\n')).toContain('proj: It has neither a main nor a master branch');
+      expect(world.steps.join('\n')).not.toContain('git worktree');
+    });
+
+    it('removes the temporary folder when the worktree cannot be made', async () => {
+      const world = worldOf({ files: DRIFTED, failing: ['git worktree add'] });
+      expect(await runSync(places, sync, world.effects)).toBe(1);
+      expect(world.steps.at(-1)).toBe('remove /tmp/sync-proj-1');
+      expect(world.shown.join('\n')).toContain('proj: git worktree add failed');
+    });
+
+    for (const [name, message] of [
+      ["the project's bin/dev verify", 'verify failed: exit status 1'],
+      ['bun install', 'bun install failed: exit status 1'],
+      ['git add', 'git add failed: git add failed'],
+      ['git commit', 'git commit failed: git commit failed'],
+    ] as const) {
+      it(`keeps the worktree with the synced files and reports it when ${name} fails`, async () => {
+        const world = worldOf({ files: DRIFTED, failing: [name] });
+        expect(await runSync(places, sync, world.effects)).toBe(1);
+        expect(world.files.get(`${WORKTREE}/bin/dev`)).toBe('dev');
+        expect(world.files.get('/p/proj/bin/dev')).toBe('changed');
+        expect(world.steps.join('\n')).not.toContain('git worktree remove');
+        expect(world.shown).toContain(
+          `err:   proj: ${message}. The synced files stay uncommitted in the worktree ${WORKTREE}, on the branch sync-project-tooling-0123456.`,
+        );
+      });
+    }
+
+    it('runs no verify when bun install fails', async () => {
+      const world = worldOf({ files: DRIFTED, failing: ['bun install'] });
+      await runSync(places, sync, world.effects);
+      expect(world.steps.join('\n')).not.toContain('bin/dev verify');
+    });
+
+    it('reports an exception midway through the writes, keeps the worktree, and goes on', async () => {
+      const world = worldOf({
+        files: {
+          ...DRIFTED,
+          '/p/other/bin/dev': 'changed',
+          '/p/other/tools/package.json': ownPackage,
+          '/p/other/tools/project-tooling.json': markerText(OLD),
+        },
+        stdout: { 'arc projects local': '/p/proj\n/p/other\n' },
+        throwing: `${WORKTREE}/tools/package.json`,
+      });
+      expect(await runSync(places, sync, world.effects)).toBe(1);
+      expect(world.files.get(`${WORKTREE}/bin/dev`)).toBe('dev');
+      expect(world.steps).not.toContain(`/p/proj: git worktree remove --force ${WORKTREE}`);
+      expect(world.shown).toContain(
+        `err:   proj: could not write ${WORKTREE}/tools/package.json. The worktree ${WORKTREE} stays as it is, on the branch sync-project-tooling-0123456.`,
+      );
+      expect(world.steps).toContain(
+        '/p/other: git worktree remove --force /tmp/sync-other-1/other',
+      );
+    });
+
+    it('stops before any project when .meta is missing', async () => {
+      const {
+        ['/owner/.meta/templates/library/docs/conventions/shared/code-style.md']: _style,
+        ...rest
+      } = SOURCE_FILES;
+      const world = worldOf({ files: { ...rest, ...SYNCED, '/p/proj/bin/dev': 'changed' } });
+      expect(await runSync(places, sync, world.effects)).toBe(1);
+      expect(world.shown.join('\n')).toContain(
+        'is missing or empty. sync copies tools/docs/conventions/shared/ from .meta',
+      );
+      expect(world.steps.join('\n')).not.toContain('git worktree');
+    });
+
+    it('refuses when the template has uncommitted or ignored files', async () => {
+      const world = worldOf({
+        files: DRIFTED,
+        stdout: { 'git status of the template': '!! template/x\n' },
+      });
+      expect(await runSync(places, sync, world.effects)).toBe(1);
+      expect(world.shown.join('\n')).toContain('uncommitted or ignored files under template/');
+      expect(world.steps.join('\n')).not.toContain('git worktree');
+    });
+
+    it("refuses when the template's shared conventions need a refresh and this repository is not synced", async () => {
+      const world = worldOf({
+        files: {
+          ...DRIFTED,
+          '/repo/template/tools/docs/conventions/shared/code-style.md': 'old style',
+        },
+      });
+      expect(await runSync(places, sync, world.effects)).toBe(1);
+      expect(world.shown.join('\n')).toContain(
+        "The template's tools/docs/conventions/shared/ differs from .meta's",
+      );
+      expect(world.steps.join('\n')).not.toContain('git worktree');
+    });
+
+    it('records the commit in a marker that is only behind, with no other change', async () => {
+      const world = worldOf();
+      expect(await runSync(places, sync, world.effects)).toBe(0);
+      expect(world.files.get(`${WORKTREE}/tools/project-tooling.json`)).toBe(markerText(COMMIT));
+      expect(world.steps.join('\n')).not.toContain('bun install');
     });
 
     it('writes a first marker in a project given by path, though arc does not list it', async () => {
       const { ['/p/proj/tools/project-tooling.json']: _marker, ...without } = SYNCED;
       const world = worldOf({ files: { ...SOURCE_FILES, ...without } });
       expect(await runSync(places, { ...sync, paths: ['/p/proj'] }, world.effects)).toBe(0);
-      expect(world.files.get('/p/proj/tools/project-tooling.json')).toBe(markerText(COMMIT));
+      expect(world.files.get(`${WORKTREE}/tools/project-tooling.json`)).toBe(markerText(COMMIT));
       expect(world.shown).toContain('out:   added tools/project-tooling.json (records 0123456)');
     });
   });
 
   describe('runSync() on this repository', () => {
-    const SELF: Readonly<Record<string, string>> = Object.fromEntries(
-      Object.entries(SYNCED).map(([path, content]) => [path.replace('/p/proj', '/repo'), content]),
-    );
+    const self = {
+      stdout: { 'git rev-parse': '/main/.git\n' },
+      kinds: { '/main': 'folder', '/main/.git': 'folder' },
+    } as const;
 
-    it('syncs the running checkout on its current branch, with no new branch', async () => {
+    it('syncs the running checkout on its current branch, with no new branch or worktree', async () => {
       const world = worldOf({
+        ...self,
         files: { ...SOURCE_FILES, ...SELF, '/repo/bin/dev': 'changed' },
-        stdout: { 'git rev-parse': '/main/.git\n' },
-        kinds: { '/main': 'folder', '/main/.git': 'folder' },
       });
       expect(await runSync(places, { ...sync, paths: ['/main'] }, world.effects)).toBe(0);
       expect(world.files.get('/repo/bin/dev')).toBe('dev');
       expect(world.steps.join('\n')).not.toContain('git switch');
-      expect(world.steps.join('\n')).toContain(
-        '/repo: git status --porcelain --untracked-files=all -- bin/dev tools/project-tooling.json',
+      expect(world.steps.join('\n')).not.toContain('git worktree');
+      expect(world.steps).toContain(
+        '/repo: git status --porcelain --untracked-files=all --ignored -- bin/dev tools/project-tooling.json',
       );
-      expect(world.steps.join('\n')).toContain('git commit --quiet -m');
+      expect(world.steps.join('\n')).toContain('/repo: git commit --quiet -m');
+      expect(world.shown).toContain('out:   committed on the current branch');
+    });
+
+    it('refuses to commit on the main branch', async () => {
+      for (const branch of ['main', 'master']) {
+        const world = worldOf({
+          files: { ...SOURCE_FILES, ...SELF, '/repo/bin/dev': 'changed' },
+          stdout: { ...self.stdout, 'git branch --show-current': `${branch}\n` },
+          kinds: self.kinds,
+        });
+        expect(await runSync(places, { ...sync, paths: ['/main'] }, world.effects)).toBe(1);
+        expect(world.files.get('/repo/bin/dev')).toBe('changed');
+        expect(world.shown.join('\n')).toContain(`on its main branch ${branch}`);
+      }
+    });
+
+    it('refuses when the paths it writes have uncommitted or ignored changes', async () => {
+      const world = worldOf({
+        files: { ...SOURCE_FILES, ...SELF, '/repo/bin/dev': 'changed' },
+        stdout: { ...self.stdout, 'git status': '!! tools/project-tooling.json\n' },
+        kinds: self.kinds,
+      });
+      expect(await runSync(places, { ...sync, paths: ['/main'] }, world.effects)).toBe(1);
+      expect(world.files.get('/repo/bin/dev')).toBe('changed');
+      expect(world.shown.join('\n')).toContain(
+        'It has uncommitted or ignored changes in the paths that sync writes',
+      );
+    });
+
+    it("first refreshes and commits the template's shared conventions, and records that commit", async () => {
+      const world = worldOf({
+        ...self,
+        files: {
+          ...SOURCE_FILES,
+          ...SELF,
+          '/repo/template/tools/docs/conventions/shared/code-style.md': 'old style',
+          '/repo/template/tools/docs/conventions/shared/gone.md': 'gone',
+          '/repo/tools/project-tooling.json': markerText(COMMIT),
+        },
+      });
+      let logs = 0;
+      const effects: SyncEffects = {
+        ...world.effects,
+        runStepCaptured: async (step) => {
+          const end = await world.effects.runStepCaptured(step);
+          if (step.name !== 'git log of the template') {
+            return end;
+          }
+          logs += 1;
+          return { ...end, stdout: `${logs === 1 ? COMMIT : OLD}\n` };
+        },
+      };
+      expect(await runSync(places, { ...sync, paths: ['/main'] }, effects)).toBe(0);
+      expect(world.files.get('/repo/template/tools/docs/conventions/shared/code-style.md')).toBe(
+        'style',
+      );
+      expect(world.files.has('/repo/template/tools/docs/conventions/shared/gone.md')).toBe(false);
+      const shared =
+        'template/tools/docs/conventions/shared/code-style.md template/tools/docs/conventions/shared/gone.md';
+      expect(world.steps).toContain(`/repo: git add --all -- ${shared}`);
+      expect(world.steps.join('\n')).toContain(
+        "/repo: git commit --quiet -m Refresh the template's shared conventions from .meta",
+      );
+      expect(world.files.get('/repo/tools/project-tooling.json')).toBe(markerText(OLD));
     });
   });
 

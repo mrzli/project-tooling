@@ -27,18 +27,22 @@ Archon's `arc projects local`, keeping those with the marker file
 marker. It overwrites the files that `template/sync.json` lists as owned, takes
 the owned fields of `tools/package.json` and keeps the project's own, copies
 `tools/docs/conventions/shared/` from `.meta`'s library template, and never
-touches the starting files. Each changed project gets its own branch
-`sync-project-tooling-<commit>`, its `bin/dev verify` and a commit. A project
-with uncommitted changes is left alone, and one whose verify fails keeps the
-synced files, uncommitted, on its branch. This repository is a project too: it
-is synced on its current branch. `--check` writes and runs nothing, and exits 1
-when a project differs.
+touches the starting files. Each changed project is synced in a new Git
+worktree in a temporary folder, on its own branch
+`sync-project-tooling-<commit>` from its `main` or `master` branch, with its
+`bin/dev verify` and a commit. The project's own checkout stays untouched: the
+branch is left in the project for you to merge, and the worktree is removed.
+When a step fails, the worktree stays with the synced files uncommitted, and
+sync prints its path. This repository is a project too: it is synced on its
+current branch, never on `main` or `master`. `--check` writes nothing, and
+exits 1 when a project differs.
 
 Run `bin/dev update-deps [--only <names>] [--check]` to move the template's
 pinned dev dependencies to the newest versions that its three-day
 `minimumReleaseAge` allows. It updates `template/tools/package.json`,
-regenerates `template/tools/bun.lock`, commits both on the current branch, then
-syncs the projects, which takes the new pins into each one.
+regenerates `template/tools/bun.lock`, commits both on the current branch
+(never `main` or `master`), then syncs the projects, always this repository
+among them, which takes the new pins into each one.
 
 It needs Bun, Git, and the `@mrzli-jslib` libraries and `.meta` checked out at
 `~/projects/personal/mrzli-jslib`. `sync` and `update-deps` also need `arc`.
