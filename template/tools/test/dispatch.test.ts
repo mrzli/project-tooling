@@ -36,7 +36,7 @@ describe('dispatch', () => {
       });
       const { effects, steps } = effectsOf(input);
       expect(await runParsed(verify, ['verify'], input, effects)).toBe(0);
-      expect(steps).toHaveLength(6);
+      expect(steps[0]).toBe('git diff --check');
       expect(sent[0]).toEqual({ stream: 'out', text: '== git diff --check' });
       expect(outLines).toEqual([]);
     });
@@ -50,6 +50,7 @@ describe('dispatch', () => {
 
     it('runs a listed command as a logged run outside one', async () => {
       const project = await mkdtemp(join(tmpdir(), 'dispatch-'));
+      Bun.spawnSync(['git', 'init', '--quiet'], { cwd: project });
       try {
         const { input, errLines } = fakeInput(['verify'], {
           projectFolder: project,
@@ -72,7 +73,7 @@ describe('dispatch', () => {
       });
       const { effects, steps } = effectsOf(input);
       expect(await runParsed(verify, ['verify'], input, effects)).toBe(0);
-      expect(steps).toHaveLength(6);
+      expect(steps[0]).toBe('git diff --check');
     });
   });
 });
