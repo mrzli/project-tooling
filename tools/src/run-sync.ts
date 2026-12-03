@@ -1002,14 +1002,14 @@ async function applySync(
   if (packageText === undefined) {
     return `${join(toolsFolder, 'package.json')} is missing`;
   }
-  const linkProblem = await linkManifestLibraries(
+  const linked = await linkManifestLibraries(
     toolsFolder,
     packageText,
     places.ownerFolder,
     effects.link,
   );
-  if (linkProblem !== undefined) {
-    return `could not link the libraries: ${linkProblem}`;
+  if (linked.kind === 'problem') {
+    return `could not link the libraries: ${linked.problem}`;
   }
   if (planned.plan.packageChanged) {
     const install = await effects.runStep({

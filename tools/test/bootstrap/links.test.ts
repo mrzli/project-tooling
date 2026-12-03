@@ -233,28 +233,54 @@ describe('links', () => {
   const setUpLibrary = [owner, join(owner, 'cli'), join(owner, 'cli/node_modules')];
 
   describe('linkLibraries()', () => {
-    it('does the planned actions through the effects, and returns nothing', async () => {
+    it('does the planned actions through the effects, and returns them', async () => {
       const lab = world({
         paths: setUpLibrary,
         links: { [cliLink]: '/gone', [join(linksPath, 'old')]: join(owner, 'old') },
         folders: [linksPath],
       });
-      expect(await linkLibraries(tools, ['cli'], owner, lab.effects)).toBeUndefined();
+      expect(await linkLibraries(tools, ['cli'], owner, lab.effects)).toEqual({
+        kind: 'linked',
+        actions: [
+          { kind: 'remove-link', path: join(linksPath, 'old') },
+          { kind: 'set-link', path: cliLink, target: join(owner, 'cli') },
+        ],
+      });
       expect(lab.calls).toEqual([`remove ${join(linksPath, 'old')}`, `set ${cliLink}`]);
       expect(lab.links).toEqual(new Map([[cliLink, join(owner, 'cli')]]));
     });
 
+    it('returns no actions when the links are already right', async () => {
+      const lab = world({
+        paths: setUpLibrary,
+        links: { [cliLink]: join(owner, 'cli') },
+        folders: [linksPath],
+      });
+      expect(await linkLibraries(tools, ['cli'], owner, lab.effects)).toEqual({
+        kind: 'linked',
+        actions: [],
+      });
+      expect(lab.calls).toEqual([]);
+    });
+
     it('returns the problem and changes nothing when the plan is one', async () => {
       const lab = world({ paths: [owner], links: { [linksPath]: owner } });
-      expect(await linkLibraries(tools, ['cli'], owner, lab.effects)).toBe(
-        `the library cli is missing in ${owner}`,
-      );
+      expect(await linkLibraries(tools, ['cli'], owner, lab.effects)).toEqual({
+        kind: 'problem',
+        problem: `the library cli is missing in ${owner}`,
+      });
       expect(lab.calls).toEqual([]);
     });
 
     it('removes an empty folder of links and the folder above it for no library', async () => {
       const lab = world({ folders: [linksPath, linksParent] });
-      expect(await linkLibraries(tools, [], owner, lab.effects)).toBeUndefined();
+      expect(await linkLibraries(tools, [], owner, lab.effects)).toEqual({
+        kind: 'linked',
+        actions: [
+          { kind: 'remove-folder', path: linksPath },
+          { kind: 'remove-folder', path: linksParent },
+        ],
+      });
       expect(lab.calls).toEqual([`rmdir ${linksPath}`, `rmdir ${linksParent}`]);
     });
   });
@@ -262,15 +288,19 @@ describe('links', () => {
   describe('linkManifestLibraries()', () => {
     it('links the libraries that the text of a package.json links', async () => {
       const lab = world({ paths: setUpLibrary });
-      expect(await linkManifestLibraries(tools, manifest, owner, lab.effects)).toBeUndefined();
+      expect(await linkManifestLibraries(tools, manifest, owner, lab.effects)).toEqual({
+        kind: 'linked',
+        actions: [{ kind: 'set-link', path: cliLink, target: join(owner, 'cli') }],
+      });
       expect(lab.links).toEqual(new Map([[cliLink, join(owner, 'cli')]]));
     });
 
     it('returns why a package.json that cannot be read cannot be', async () => {
       const lab = world({});
-      expect(await linkManifestLibraries(tools, '{', owner, lab.effects)).toBe(
-        `${tools}/package.json is not valid JSON`,
-      );
+      expect(await linkManifestLibraries(tools, '{', owner, lab.effects)).toEqual({
+        kind: 'problem',
+        problem: `${tools}/package.json is not valid JSON`,
+      });
       expect(lab.calls).toEqual([]);
     });
   });

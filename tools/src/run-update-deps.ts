@@ -178,14 +178,14 @@ async function regenerateLock(
     await effects.writeText(join(folder, 'package.json'), fillName(packageText));
     await effects.writeText(join(folder, bunfigName), bunfigText);
     await effects.writeText(join(folder, lockfileName), fillName(lockText));
-    const linkProblem = await linkManifestLibraries(
+    const linked = await linkManifestLibraries(
       folder,
       fillName(packageText),
       places.ownerFolder,
       effects.link,
     );
-    if (linkProblem !== undefined) {
-      return { kind: 'problem', message: `Could not link the libraries: ${linkProblem}` };
+    if (linked.kind === 'problem') {
+      return { kind: 'problem', message: `Could not link the libraries: ${linked.problem}` };
     }
     const end = await effects.runStepCaptured({
       name: 'bun install --lockfile-only',
