@@ -85,13 +85,15 @@ export interface FolderSeenOther extends FolderSeenBase {
 
 export type FolderSeen = FolderSeenMissing | FolderSeenOldLink | FolderSeenFolder | FolderSeenOther;
 
+// How far a library in the owner folder is there: its folder is missing, is
+// there without its packages installed (a node_modules folder), or has them.
+export const LIBRARY_STATES = ['missing', 'not-set-up', 'ready'] as const;
+export type LibraryState = (typeof LIBRARY_STATES)[number];
+
 // What is in the owner folder for a library, by the library's name.
 export interface LibrarySeen {
   readonly name: string;
-  // Whether the library's folder is there.
-  readonly exists: boolean;
-  // Whether it has its packages installed (a node_modules folder).
-  readonly setUp: boolean;
+  readonly state: LibraryState;
 }
 
 // What linkLibraries saw of the outside world.
@@ -262,10 +264,10 @@ function libraryProblem(
       return `package.json links "${library}", which is not the folder of a library`;
     }
     const found = seen.libraries.find(({ name }) => name === library);
-    if (found?.exists !== true) {
+    if (found === undefined || found.state === 'missing') {
       return `the library ${library} is missing in ${ownerFolder}`;
     }
-    if (!found.setUp) {
+    if (found.state === 'not-set-up') {
       const libraryFolder = join(ownerFolder, library);
       return `the library ${library} in ${libraryFolder} is not set up (it has no node_modules): set it up with ${join(ownerFolder, '.meta/bin/dev')} libs setup --only ${library}`;
     }
@@ -331,9 +333,7 @@ async function seeLinks(
   const seenLibraries: LibrarySeen[] = [];
   for (const name of wantedLibraries(libraries)) {
     const libraryFolder = join(ownerFolder, name);
-    const exists = await effects.pathExists(libraryFolder);
-    const setUp = exists && (await effects.pathExists(join(libraryFolder, 'node_modules')));
-    seenLibraries.push({ name, exists, setUp });
+    seenLibraries.push({ name, state: await seeLibrary(libraryFolder, effects) });
   }
   return {
     ownerExists: await effects.pathExists(ownerFolder),
@@ -341,6 +341,13 @@ async function seeLinks(
     folder: await seeFolder(folderPath, effects),
     parentEntries: await effects.listFolder(dirname(folderPath)),
   };
+}
+
+async function seeLibrary(folder: string, effects: LinkEffects): Promise<LibraryState> {
+  if (!(await effects.pathExists(folder))) {
+    return 'missing';
+  }
+  return (await effects.pathExists(join(folder, 'node_modules'))) ? 'ready' : 'not-set-up';
 }
 
 async function seeFolder(path: string, effects: LinkEffects): Promise<FolderSeen> {
