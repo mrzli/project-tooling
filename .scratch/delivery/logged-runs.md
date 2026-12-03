@@ -7,7 +7,10 @@ as its own).
 
 ## 1. The owned `logged-runs/` folder, and its use in the starting files
 
-- Status: in progress
+- Status: integrated
+- Commits: d5cc7e2 to 2acdd21 (template commits up to e92ab45)
+- Times: implementer 7m30s plus fix rounds; about 1h50m from start to integration
+- Measurements: Sonnet implementer, Opus fixer for the blocking and major findings. Reviews: first 1 blocking, 3 minor, 3 nits; second 2 major, 2 minor, 2 nits; third 2 major (one an owner decision, kept with its reliance named), 2 nits; fourth 1 minor, 1 nit; all fixed. Verify passed at each step after the fixes.
 - Depends on: none
 - Model: Sonnet (a feature across several units: child processes, IPC, signals, files;
   the design is settled); review on Opus.
