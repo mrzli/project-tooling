@@ -1,6 +1,6 @@
 // Copied from mrzli/project-tooling by its sync. Edit it there.
 import { describe, expect, it } from 'bun:test';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 
 import {
   ensureToolPackages,
@@ -19,7 +19,8 @@ const lockfile = '{ "lockfileVersion": 1 }';
 const tools = '/main/tools';
 const owner = '/mrzli-jslib';
 const bun = '/runtime/bun';
-const linkPath = join(tools, '.links/mrzli-jslib');
+const linksPath = join(tools, '.links/mrzli-jslib');
+const cliLink = join(linksPath, 'cli');
 const stampPath = join(tools, 'node_modules/.installed-from');
 const setUpLibrary = [owner, join(owner, 'cli'), join(owner, 'cli/node_modules')];
 
@@ -27,11 +28,13 @@ interface WorldSetup {
   readonly files?: Readonly<Record<string, string>>;
   readonly links?: Readonly<Record<string, string>>;
   readonly paths?: readonly string[];
+  // The real folders that hold links or other things.
+  readonly folders?: readonly string[];
   readonly installFails?: boolean;
 }
 
-// A fake outside world: files and links in memory, the steps that ran, the
-// lines shown.
+// A fake outside world: files, links and folders in memory, the steps that
+// ran, the lines shown.
 function world(setup: WorldSetup = {}) {
   const files = new Map(
     Object.entries({
@@ -42,6 +45,12 @@ function world(setup: WorldSetup = {}) {
   );
   const links = new Map(Object.entries(setup.links ?? {}));
   const paths = new Set(setup.paths ?? setUpLibrary);
+  const folders = new Set(setup.folders ?? []);
+  const inFolder = (path: string): string[] =>
+    [...paths, ...files.keys(), ...links.keys(), ...folders]
+      .filter((other) => dirname(other) === path)
+      .map((other) => basename(other))
+      .toSorted();
   const steps: Step[] = [];
   const shown: string[] = [];
   const effects: InstallEffects = {
@@ -53,10 +62,28 @@ function world(setup: WorldSetup = {}) {
       files.set(path, content);
       return Promise.resolve();
     },
-    pathExists: (path) => Promise.resolve(paths.has(path) || files.has(path) || links.has(path)),
+    pathExists: (path) =>
+      Promise.resolve(paths.has(path) || files.has(path) || links.has(path) || folders.has(path)),
     readLink: (path) => Promise.resolve(links.get(path)),
     replaceLink: (path, target) => {
       links.set(path, target);
+      for (let folder = dirname(path); folder !== '/'; folder = dirname(folder)) {
+        folders.add(folder);
+      }
+      return Promise.resolve();
+    },
+    listFolder: (path) => Promise.resolve(folders.has(path) ? inFolder(path) : undefined),
+    removeLink: (path) => {
+      if (!links.delete(path)) {
+        return Promise.reject(new Error(`${path} is not a symbolic link`));
+      }
+      return Promise.resolve();
+    },
+    removeEmptyFolder: (path) => {
+      if (!folders.has(path) || inFolder(path).length > 0) {
+        return Promise.reject(new Error(`${path} is not an empty folder`));
+      }
+      folders.delete(path);
       return Promise.resolve();
     },
     runStepToStderr: (step) => {
@@ -68,7 +95,7 @@ function world(setup: WorldSetup = {}) {
       );
     },
   };
-  return { files, links, steps, shown, effects };
+  return { files, links, folders, steps, shown, effects };
 }
 
 // The problem an install ended with, or undefined when it did not fail.
@@ -78,7 +105,7 @@ function problemOf(installed: Installed): string | undefined {
 
 describe('install', () => {
   describe('linkedLibraries()', () => {
-    it('lists those the manifest links through the owner link, in any dependency field', () => {
+    it('lists those the manifest links through the folder of links, in any dependency field', () => {
       expect(linkedLibraries(manifest)).toEqual(['cli']);
       const other = JSON.stringify({
         devDependencies: {
@@ -107,12 +134,13 @@ describe('install', () => {
   });
 
   describe('ensureToolPackages()', () => {
-    it('links the owner folder, installs from the lockfile and records what the packages came from', async () => {
+    it('links each library, installs from the lockfile and records what the packages came from', async () => {
       const lab = world();
       expect(await ensureToolPackages(tools, owner, bun, lab.effects)).toEqual({
         kind: 'installed',
       });
-      expect(lab.links.get(linkPath)).toBe(owner);
+      expect(lab.links).toEqual(new Map([[cliLink, join(owner, 'cli')]]));
+      expect(lab.folders.has(linksPath)).toBe(true);
       expect(lab.steps).toEqual([
         { name: 'install', cwd: tools, argv: [bun, 'install', '--frozen-lockfile'] },
       ]);
@@ -123,7 +151,8 @@ describe('install', () => {
     it('installs nothing again when the stamp matches and the link is right', async () => {
       const lab = world({
         files: { [stampPath]: installStamp(tools, lockfile, manifest) },
-        links: { [linkPath]: owner },
+        links: { [cliLink]: join(owner, 'cli') },
+        folders: [linksPath],
       });
       expect(await ensureToolPackages(tools, owner, bun, lab.effects)).toEqual({
         kind: 'unchanged',
@@ -135,7 +164,8 @@ describe('install', () => {
     it('installs again when the packages came from another lockfile, manifest or checkout', async () => {
       const lab = world({
         files: { [stampPath]: installStamp('/other/tools', lockfile, manifest) },
-        links: { [linkPath]: owner },
+        links: { [cliLink]: join(owner, 'cli') },
+        folders: [linksPath],
       });
       expect(await ensureToolPackages(tools, owner, bun, lab.effects)).toEqual({
         kind: 'installed',
@@ -143,10 +173,79 @@ describe('install', () => {
       expect(lab.steps.map((step) => step.name)).toEqual(['install']);
     });
 
-    it('replaces a wrong or dangling link', async () => {
-      const lab = world({ links: { [linkPath]: '/gone' } });
+    it('replaces an old link to the whole owner folder by the folder of links', async () => {
+      const lab = world({ links: { [linksPath]: owner } });
       expect((await ensureToolPackages(tools, owner, bun, lab.effects)).kind).toBe('installed');
-      expect(lab.links.get(linkPath)).toBe(owner);
+      expect(lab.links).toEqual(new Map([[cliLink, join(owner, 'cli')]]));
+      expect(lab.folders.has(linksPath)).toBe(true);
+    });
+
+    it('adds missing links, corrects wrong ones and removes those of libraries no longer linked', async () => {
+      const two = JSON.stringify({
+        dependencies: {
+          '@mrzli-jslib/cli': 'link:.links/mrzli-jslib/cli',
+          '@mrzli-jslib/assert': 'link:.links/mrzli-jslib/assert',
+        },
+      });
+      const lab = world({
+        files: { [join(tools, 'package.json')]: two },
+        paths: [...setUpLibrary, join(owner, 'assert'), join(owner, 'assert/node_modules')],
+        links: { [cliLink]: '/gone', [join(linksPath, 'old')]: join(owner, 'old') },
+        folders: [linksPath],
+      });
+      expect((await ensureToolPackages(tools, owner, bun, lab.effects)).kind).toBe('installed');
+      expect(lab.links).toEqual(
+        new Map([
+          [cliLink, join(owner, 'cli')],
+          [join(linksPath, 'assert'), join(owner, 'assert')],
+        ]),
+      );
+    });
+
+    it('leaves a folder that holds anything but symbolic links, and says so', async () => {
+      const stray = join(linksPath, 'stray.txt');
+      const lab = world({
+        paths: [...setUpLibrary, stray],
+        links: { [cliLink]: '/gone' },
+        folders: [linksPath],
+      });
+      expect(problemOf(await ensureToolPackages(tools, owner, bun, lab.effects))).toBe(
+        `${stray} is not a symbolic link; the folder ${linksPath} may hold only the links to the libraries, so move it away`,
+      );
+      expect(lab.links).toEqual(new Map([[cliLink, '/gone']]));
+      expect(lab.steps).toEqual([]);
+    });
+
+    it('gives a package that links no library no folder of links, and removes an old one', async () => {
+      const none = JSON.stringify({ devDependencies: { oxlint: '1.0.0' } });
+      const fresh = world({ files: { [join(tools, 'package.json')]: none } });
+      expect((await ensureToolPackages(tools, owner, bun, fresh.effects)).kind).toBe('installed');
+      expect(fresh.links.size).toBe(0);
+      expect(fresh.folders.size).toBe(0);
+      const old = world({
+        files: { [join(tools, 'package.json')]: none },
+        links: { [linksPath]: owner },
+      });
+      expect((await ensureToolPackages(tools, owner, bun, old.effects)).kind).toBe('installed');
+      expect(old.links.size).toBe(0);
+      const emptied = world({
+        files: { [join(tools, 'package.json')]: none },
+        links: { [cliLink]: join(owner, 'cli') },
+        folders: [linksPath, dirname(linksPath)],
+      });
+      expect((await ensureToolPackages(tools, owner, bun, emptied.effects)).kind).toBe('installed');
+      expect(emptied.links.size).toBe(0);
+      expect(emptied.folders.has(linksPath)).toBe(false);
+      expect(emptied.folders.has(dirname(linksPath))).toBe(false);
+    });
+
+    it('fails for a linked name that is not the folder of a library', async () => {
+      const bad = JSON.stringify({ dependencies: { other: 'link:.links/mrzli-jslib/../other' } });
+      const lab = world({ files: { [join(tools, 'package.json')]: bad } });
+      expect(problemOf(await ensureToolPackages(tools, owner, bun, lab.effects))).toBe(
+        'package.json links "../other", which is not the folder of a library',
+      );
+      expect(lab.links.size).toBe(0);
     });
 
     it('fails clearly when the owner folder or a linked library is missing, and installs nothing', async () => {
@@ -167,15 +266,16 @@ describe('install', () => {
         `the library cli in ${owner}/cli is not set up (it has no node_modules): set it up with ${owner}/.meta/bin/dev libs setup --only cli`,
       );
       expect(lab.steps).toEqual([]);
-      expect(lab.links.has(linkPath)).toBe(false);
+      expect(lab.links.size).toBe(0);
     });
 
-    it('leaves what is at the link path when it is no link, and says so', async () => {
-      const lab = world({ paths: [...setUpLibrary, linkPath] });
+    it('leaves what is at the path of the folder when it is neither a folder nor a link, and says so', async () => {
+      const lab = world({ paths: [...setUpLibrary, linksPath] });
       expect(problemOf(await ensureToolPackages(tools, owner, bun, lab.effects))).toBe(
-        `${linkPath} is not a symbolic link; remove it, so that it can link ${owner}`,
+        `${linksPath} is neither a symbolic link nor a folder; remove it, so that it can hold the links to the libraries`,
       );
-      expect(lab.links.has(linkPath)).toBe(false);
+      expect(lab.links.size).toBe(0);
+      expect(lab.steps).toEqual([]);
     });
 
     it('fails when the lockfile or the manifest is missing or the manifest cannot be read', async () => {
