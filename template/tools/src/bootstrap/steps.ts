@@ -79,5 +79,30 @@ export interface InheritedEndNotStarted extends InheritedEndBase {
   readonly problem: string;
 }
 
-// How a program that ran with the terminal's input and output ended.
+// How a program that ran with the terminal's input and output, or with its
+// output in a file, ended.
 export type InheritedEnd = InheritedEndEnded | InheritedEndNotStarted;
+
+export const CAPTURED_END_KINDS = ['ended', 'not-started'] as const;
+export type CapturedEndKind = (typeof CAPTURED_END_KINDS)[number];
+
+export interface CapturedEndBase {
+  readonly kind: CapturedEndKind;
+}
+
+// The program ended with the exit code, and wrote the output and the errors.
+export interface CapturedEndEnded extends CapturedEndBase {
+  readonly kind: 'ended';
+  readonly status: number;
+  readonly output: string;
+  readonly errors: string;
+}
+
+// The program could not be started, for the reason in problem, and ends
+// with status.
+export interface CapturedEndNotStarted extends CapturedEndBase, NotStarted {
+  readonly kind: 'not-started';
+}
+
+// How a program whose standard output and error were captured ended.
+export type CapturedEnd = CapturedEndEnded | CapturedEndNotStarted;

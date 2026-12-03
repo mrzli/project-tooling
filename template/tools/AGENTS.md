@@ -99,6 +99,16 @@ checks this.
 - `runDev` builds the project's effects, such as running programs. Policy is
   pure: it takes values and returns values, and receives its effects as
   functions.
+- Run programs with the bootstrap's runners, not `Bun.spawn`, so that a
+  missing program gives a problem and status 127 instead of a thrown error.
+  `runInherited` uses the terminal's input and output and gives
+  `InheritedEnd`. `runCaptured(step, environment)` and
+  `runPiped(step, environment, input)` give `CapturedEnd`: the status, the
+  output and the errors, or the problem of a program that could not start.
+  `runToFile(step, environment, file)` writes the output and the errors to
+  the file, which it replaces, with the problem there when the program could
+  not start, and gives `InheritedEnd`. `startProgram` is the base for other
+  needs.
 - Import modules without `.ts` extensions. Oxlint checks this.
 - When the project runs Oxlint or oxfmt from its root, leave `tools/` out of
   those runs. The owned `.oxlintrc.json` is type-aware, and an Oxlint run from

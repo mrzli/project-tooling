@@ -12,6 +12,7 @@ export {
   startProgram,
 } from './effects';
 export type { Channel, Relay } from './effects';
+export { runCaptured, runPiped, runToFile } from './runners';
 export { ensureToolPackages } from './install';
 export { linkManifestLibraries } from './links';
 export type { LinkAction, LinkEffects, LinkResult } from './links';
@@ -20,5 +21,13 @@ export { isRecord } from './is-record';
 export { ensureNever } from './never';
 export { findOwnerFolder } from './owner-folder';
 export { couldNotStart, exitCodeOf, programEnd, signalExitCode, signalName } from './program-end';
-export type { Environment, NotStarted, ProgramEnd, StartFailure, Step } from './steps';
+export type {
+  CapturedEnd,
+  Environment,
+  InheritedEnd,
+  NotStarted,
+  ProgramEnd,
+  StartFailure,
+  Step,
+} from './steps';
 export { isRestarted, restartEnvironment, startAction, withoutRestartMark } from './start';
