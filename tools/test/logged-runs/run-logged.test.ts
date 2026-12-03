@@ -127,7 +127,7 @@ describe('run-logged', () => {
       expect(actual.err).toEqual(['reported err']);
       expect(actual.written).toBe('');
       expect(actual.log).toBe(
-        join(project, '.scratch/temp/logs/ok/2026-11-12T101502113Z-probe-branch.log'),
+        join(project, '.scratch/temp/logs/ok/2026-11-12T101502113Z-01-probe-branch.log'),
       );
       const log = await readFile(actual.log ?? '', 'utf8');
       expect(log).toContain('child out\n');
@@ -176,7 +176,7 @@ describe('run-logged', () => {
       const actual = await run('many', ['ok'], false);
       const names = await readdir(folder);
       expect(names).toHaveLength(20);
-      expect(names).toContain(`2026-11-12T101502113Z-probe-branch.log`);
+      expect(names).toContain(`2026-11-12T101502113Z-01-probe-branch.log`);
       expect(names).not.toContain('2025-01-01.log');
       expect(actual.status).toBe(0);
     });
@@ -185,7 +185,7 @@ describe('run-logged', () => {
       await run('twice', ['ok'], false);
       const second = await run('twice', ['ok'], false);
       expect(second.log).toBe(
-        join(project, '.scratch/temp/logs/twice/2026-11-12T101502113Z-2-probe-branch.log'),
+        join(project, '.scratch/temp/logs/twice/2026-11-12T101502113Z-02-probe-branch.log'),
       );
     });
 
@@ -193,6 +193,9 @@ describe('run-logged', () => {
       const actual = await run('missing', [], false, { restart: ['no-such-program-x1'] });
       expect(actual.status).toBe(127);
       expect(actual.err.join('\n')).toContain('no-such-program-x1 was not found');
+      // The problem is reported without a log.
+      expect(actual.log).toBeUndefined();
+      expect(await readdir(join(project, '.scratch/temp/logs/missing'))).toEqual([]);
     });
 
     it('passes SIGTERM on to the child and removes its listeners', async () => {

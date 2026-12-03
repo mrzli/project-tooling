@@ -12,6 +12,7 @@ import {
 } from '../bootstrap';
 import { failureMessage, failureTailLines, keepEnd, tail } from './failure';
 import { keptLogs, logFileName, logsToRemove } from './log-files';
+import { type LogWriter, logWriter } from './log-writer';
 import { loggedRunVariable } from './logged-run-variable';
 import { isReport } from './report';
 import { passingOnStops } from './stops';
@@ -54,38 +55,44 @@ export async function runLogged(run: LoggedRun, input: LoggedRunInput): Promise<
   await mkdir(folder, { recursive: true });
   const branch = await branchName(input.projectFolder, input.environment);
   const path = await freeLogPath(folder, new Date(input.now()), branch);
-  const log = Bun.file(path).writer();
+  const log = logWriter(path);
   let errorsEnd = '';
-  let status: number;
+  let ended: ChildEnd;
   try {
-    status = await runChild(
-      run,
-      input,
-      (chunk) => void log.write(chunk),
-      (text) => {
-        errorsEnd = keepEnd(errorsEnd, text, failureTailLines);
-      },
-    );
+    ended = await runChild(run, input, log, (text) => {
+      errorsEnd = keepEnd(errorsEnd, text, failureTailLines);
+    });
   } finally {
     await log.end();
   }
+  if (!ended.started) {
+    // The problem is printed, and no log exists.
+    return ended.status;
+  }
   await pruneLogs(folder);
-  if (status !== 0) {
-    output.err(failureMessage(command, status, tail(errorsEnd, failureTailLines)));
+  if (ended.status !== 0) {
+    output.err(failureMessage(command, ended.status, tail(errorsEnd, failureTailLines)));
   }
   output.out(`Log: ${path}`);
-  return status;
+  return ended.status;
 }
 
-// Starts the child and waits for it and its output, which goes to write, its
-// standard error's text also to keepErrors. Returns its exit status, or the
-// status of a start that failed, whose problem it prints.
+// How the child ended: its exit status, and whether it was started. A child
+// that could not be started has no output to log.
+interface ChildEnd {
+  readonly started: boolean;
+  readonly status: number;
+}
+
+// Starts the child and waits for it and its output, which goes to the log,
+// its standard error's text also to keepErrors. A start that failed has its
+// problem printed here.
 async function runChild(
   { full }: LoggedRun,
   input: LoggedRunInput,
-  write: (chunk: Uint8Array | string) => void,
+  log: LogWriter,
   keepErrors: (text: string) => void,
-): Promise<number> {
+): Promise<ChildEnd> {
   const { output } = input;
   // Resolved once the IPC channel is closed, after which the child delivers
   // no more messages. Without full there is no channel to wait for.
@@ -95,7 +102,7 @@ async function runChild(
     : {
         onMessage: (message: unknown): void => {
           if (isReport(message)) {
-            write(`${message.text}\n`);
+            log.write(`${message.text}\n`);
             (message.stream === 'out' ? output.out : output.err)(message.text);
           }
         },
@@ -116,17 +123,18 @@ async function runChild(
   );
   if (start.kind === 'not-started') {
     output.err(start.end.problem);
-    return start.end.status;
+    return { started: false, status: start.end.status };
   }
+  log.open();
   const { child } = start;
   const stopPassing = passingOnStops(input.events, child);
   try {
     await Promise.all([
-      copyStream(child.stdout, write, full ? output.writeOut : undefined, () => {}),
-      copyStream(child.stderr, write, full ? output.writeErr : undefined, keepErrors),
+      copyStream(child.stdout, log.write, full ? output.writeOut : undefined, () => {}),
+      copyStream(child.stderr, log.write, full ? output.writeErr : undefined, keepErrors),
       disconnected,
     ]);
-    return programEnd(await child.exited, child.signalCode).status;
+    return { started: true, status: programEnd(await child.exited, child.signalCode).status };
   } finally {
     stopPassing();
   }
