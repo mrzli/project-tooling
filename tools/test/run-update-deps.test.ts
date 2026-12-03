@@ -105,12 +105,14 @@ function worldOf(world: World) {
     makeTemporaryFolder: (prefix) => Promise.resolve(`/tmp/${prefix}1`),
     listFiles: (folder) => Promise.resolve(below(folder)),
     pathKind: () => Promise.resolve('missing'),
-    // The owner folder holds the library cli, unless the world says
+    // The owner folder holds the library cli, set up, unless the world says
     // otherwise, and no links are made yet.
     link: {
       pathExists: (path) =>
         Promise.resolve(
-          path === '/owner' || (path === '/owner/cli' && world.withoutLibrary !== true),
+          path === '/owner' ||
+            (['/owner/cli', '/owner/cli/node_modules'].includes(path) &&
+              world.withoutLibrary !== true),
         ),
       readLink: () => Promise.resolve(undefined),
       listFolder: () => Promise.resolve(undefined),

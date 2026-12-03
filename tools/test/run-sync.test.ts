@@ -144,12 +144,14 @@ function worldOf(world: World = {}) {
         ? Promise.reject(new Error(`no ${object}`))
         : Promise.resolve(new TextEncoder().encode(content));
     },
-    // The owner folder holds the library cli, unless the world says
+    // The owner folder holds the library cli, set up, unless the world says
     // otherwise, and no links are made yet.
     link: {
       pathExists: (path) =>
         Promise.resolve(
-          path === '/owner' || (path === '/owner/cli' && world.withoutLibrary !== true),
+          path === '/owner' ||
+            (['/owner/cli', '/owner/cli/node_modules'].includes(path) &&
+              world.withoutLibrary !== true),
         ),
       readLink: () => Promise.resolve(undefined),
       listFolder: () => Promise.resolve(undefined),

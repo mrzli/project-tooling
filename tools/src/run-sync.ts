@@ -1,6 +1,6 @@
 import { dirname, join, resolve } from 'node:path';
 
-import type { LinkEffects, ProgramEnd, Step } from './bootstrap';
+import { type LinkEffects, linkManifestLibraries, type ProgramEnd, type Step } from './bootstrap';
 import type { PathKind } from './effects';
 import { loadManifest, type Manifest, TEMPLATE_FOLDER } from './manifest';
 import {
@@ -26,7 +26,6 @@ import {
   commitMessage,
   currentBranchProblem,
   failureLines,
-  linkPackageLibraries,
   markerChanges,
   parseArcProjects,
   type Project,
@@ -1003,7 +1002,7 @@ async function applySync(
   if (packageText === undefined) {
     return `${join(toolsFolder, 'package.json')} is missing`;
   }
-  const linkProblem = await linkPackageLibraries(
+  const linkProblem = await linkManifestLibraries(
     toolsFolder,
     packageText,
     places.ownerFolder,

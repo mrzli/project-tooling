@@ -85,7 +85,7 @@ This repository's own rules for its tools, beside the general ones in
     3. `git switch -c` of the sync branch in the worktree; the files
        written; the folder `tools/.links/mrzli-jslib` with a link to each
        library that the written `package.json` links, which the worktree
-       lacks, made by the bootstrap's `linkLibraries`; `bun install` in
+       lacks, made by the bootstrap's `linkManifestLibraries`; `bun install` in
        `tools/` when `package.json` changed, to bring `bun.lock` in line; the project's
        `bin/dev verify`; `git add` and `git commit` of the paths written;
     4. on success, `git worktree remove` and the temporary folder's removal.

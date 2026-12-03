@@ -1,6 +1,6 @@
 import { dirname, join } from 'node:path';
 
-import type { Step } from './bootstrap';
+import { linkManifestLibraries, type Step } from './bootstrap';
 import { loadManifest, TEMPLATE_FOLDER } from './manifest';
 import {
   prepareSync,
@@ -10,7 +10,7 @@ import {
   syncProjects,
   type SyncPlaces,
 } from './run-sync';
-import { linkPackageLibraries, type ProjectQuery } from './sync';
+import type { ProjectQuery } from './sync';
 import {
   depsCommitMessage,
   depsReportLines,
@@ -178,7 +178,7 @@ async function regenerateLock(
     await effects.writeText(join(folder, 'package.json'), fillName(packageText));
     await effects.writeText(join(folder, bunfigName), bunfigText);
     await effects.writeText(join(folder, lockfileName), fillName(lockText));
-    const linkProblem = await linkPackageLibraries(
+    const linkProblem = await linkManifestLibraries(
       folder,
       fillName(packageText),
       places.ownerFolder,

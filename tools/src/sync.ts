@@ -1,6 +1,5 @@
-import { basename, join } from 'node:path';
+import { basename } from 'node:path';
 
-import { type LinkEffects, linkedLibraries, linkLibraries } from './bootstrap';
 import type { OwnedChange } from './owned-copies';
 import { normalMode } from './project-files';
 import { MARKER_PATH, type MarkerProblem } from './template-commit';
@@ -245,21 +244,6 @@ export function sharedCommitMessage(changes: readonly OwnedChange[]): string {
     '',
     ...changeLines(changes, false).map((line) => line.trim()),
   ].join('\n');
-}
-
-// Makes the folder of links in a package's folder hold one link to each
-// library that the text of its package.json links, as the bootstrap does, so
-// that bun can resolve them. Returns what went wrong, or undefined.
-export function linkPackageLibraries(
-  packageFolder: string,
-  manifestText: string,
-  ownerFolder: string,
-  effects: LinkEffects,
-): Promise<string | undefined> {
-  const libraries = linkedLibraries(manifestText);
-  return typeof libraries === 'string'
-    ? Promise.resolve(`${join(packageFolder, 'package.json')} ${libraries}`)
-    : linkLibraries(packageFolder, libraries, ownerFolder, effects);
 }
 
 // The marker file's change for a marker problem, or none when it has none.
