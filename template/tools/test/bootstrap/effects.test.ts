@@ -1,10 +1,10 @@
 // Copied from mrzli/project-tooling by its sync. Edit it there.
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
-import { chmod, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { chmod, lstat, mkdir, mkdtemp, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { runInherited, startProgram } from '../../src/bootstrap/effects';
+import { linkEffects, runInherited, startProgram } from '../../src/bootstrap/effects';
 import type { Step } from '../../src/bootstrap/steps';
 
 const ignored = { stdin: 'ignore', stdout: 'ignore', stderr: 'ignore' } as const;
@@ -37,6 +37,21 @@ afterAll(async () => {
 
 function stepOf(argv: Step['argv'], cwd = folder): Step {
   return { name: 'probe', cwd, argv };
+}
+
+// Whether something is at the path, a link counting as itself.
+async function isThere(path: string): Promise<boolean> {
+  try {
+    await lstat(path);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// A new folder below the test's temporary folder, for one test's links.
+async function linksFolder(): Promise<string> {
+  return mkdtemp(join(folder, 'links-'));
 }
 
 async function statusOf(step: Step, environment: Readonly<Record<string, string>>) {
@@ -116,6 +131,92 @@ describe('effects', () => {
       const probe = 'process.exit(process.send === undefined ? 3 : 4);';
       const end = await runInherited(stepOf([process.execPath, '-e', probe]), {}, undefined);
       expect(end).toEqual({ kind: 'ended', exitCode: 3 });
+    });
+  });
+
+  describe('linkEffects.listFolder()', () => {
+    it('gives the names of what a folder holds, links included', async () => {
+      const links = await linksFolder();
+      await mkdir(join(links, 'inner'));
+      await writeFile(join(links, 'file'), 'text');
+      await symlink(join(links, 'inner'), join(links, 'link'));
+      expect((await linkEffects.listFolder(links))?.toSorted()).toEqual(['file', 'inner', 'link']);
+    });
+
+    it('gives undefined for a missing path, a file, a path below a file and a link to a folder', async () => {
+      const links = await linksFolder();
+      await mkdir(join(links, 'inner'));
+      await writeFile(join(links, 'file'), 'text');
+      await symlink(join(links, 'inner'), join(links, 'link'));
+      expect(
+        await Promise.all(
+          ['missing', 'file', join('file', 'below'), 'link'].map((name) =>
+            linkEffects.listFolder(join(links, name)),
+          ),
+        ),
+      ).toEqual([undefined, undefined, undefined, undefined]);
+    });
+  });
+
+  describe('linkEffects.removeLink()', () => {
+    it('removes a link and leaves its target', async () => {
+      const links = await linksFolder();
+      await mkdir(join(links, 'target'));
+      await symlink(join(links, 'target'), join(links, 'link'));
+      await linkEffects.removeLink(join(links, 'link'));
+      expect(await readdir(links)).toEqual(['target']);
+    });
+
+    it('removes a link whose target is missing', async () => {
+      const links = await linksFolder();
+      await symlink(join(links, 'missing'), join(links, 'link'));
+      await linkEffects.removeLink(join(links, 'link'));
+      expect(await readdir(links)).toEqual([]);
+    });
+
+    it('throws for a file and a folder, and leaves them', async () => {
+      const links = await linksFolder();
+      await writeFile(join(links, 'file'), 'text');
+      await mkdir(join(links, 'inner'));
+      await expect(linkEffects.removeLink(join(links, 'file'))).rejects.toThrow(
+        'is not a symbolic link',
+      );
+      await expect(linkEffects.removeLink(join(links, 'inner'))).rejects.toThrow(
+        'is not a symbolic link',
+      );
+      expect((await readdir(links)).toSorted()).toEqual(['file', 'inner']);
+    });
+
+    it('throws for a missing path', async () => {
+      const links = await linksFolder();
+      await expect(linkEffects.removeLink(join(links, 'missing'))).rejects.toThrow();
+    });
+  });
+
+  describe('linkEffects.removeEmptyFolder()', () => {
+    it('removes an empty folder', async () => {
+      const links = await linksFolder();
+      await mkdir(join(links, 'empty'));
+      await linkEffects.removeEmptyFolder(join(links, 'empty'));
+      expect(await isThere(join(links, 'empty'))).toBe(false);
+    });
+
+    it('throws for a folder that holds something, and leaves it and what it holds', async () => {
+      const links = await linksFolder();
+      await mkdir(join(links, 'full'));
+      await writeFile(join(links, 'full', 'file'), 'text');
+      await expect(linkEffects.removeEmptyFolder(join(links, 'full'))).rejects.toThrow();
+      expect(await readdir(join(links, 'full'))).toEqual(['file']);
+    });
+
+    it('throws for a file and a link to an empty folder, and leaves them', async () => {
+      const links = await linksFolder();
+      await writeFile(join(links, 'file'), 'text');
+      await mkdir(join(links, 'empty'));
+      await symlink(join(links, 'empty'), join(links, 'link'));
+      await expect(linkEffects.removeEmptyFolder(join(links, 'file'))).rejects.toThrow();
+      await expect(linkEffects.removeEmptyFolder(join(links, 'link'))).rejects.toThrow();
+      expect((await readdir(links)).toSorted()).toEqual(['empty', 'file', 'link']);
     });
   });
 });
