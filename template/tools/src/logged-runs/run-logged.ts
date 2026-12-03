@@ -10,7 +10,7 @@ import {
   runStepCaptured,
   startProgram,
 } from '../bootstrap';
-import { failureMessage, failureTailLines, tail } from './failure';
+import { failureMessage, failureTailLines, keepEnd, tail } from './failure';
 import { keptLogs, logFileName, logsToRemove } from './log-files';
 import { loggedRunVariable } from './logged-run-variable';
 import { isReport } from './report';
@@ -63,7 +63,7 @@ export async function runLogged(run: LoggedRun, input: LoggedRunInput): Promise<
       input,
       (chunk) => void log.write(chunk),
       (text) => {
-        errorsEnd = tail(errorsEnd + text, failureTailLines);
+        errorsEnd = keepEnd(errorsEnd, text, failureTailLines);
       },
     );
   } finally {
@@ -71,7 +71,7 @@ export async function runLogged(run: LoggedRun, input: LoggedRunInput): Promise<
   }
   await pruneLogs(folder);
   if (status !== 0) {
-    output.err(failureMessage(command, status, errorsEnd));
+    output.err(failureMessage(command, status, tail(errorsEnd, failureTailLines)));
   }
   output.out(`Log: ${path}`);
   return status;

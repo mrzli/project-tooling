@@ -1,9 +1,23 @@
 // Copied from mrzli/project-tooling by its sync. Edit it there.
 import { describe, expect, it } from 'bun:test';
 
-import { failureMessage, tail } from '../../src/logged-runs/failure';
+import { failureMessage, keepEnd, tail } from '../../src/logged-runs/failure';
 
 describe('failure', () => {
+  describe('keepEnd()', () => {
+    it('keeps the newline at the end, so that the next chunk starts a line', () => {
+      expect(keepEnd(keepEnd('', 'one\n', 5), 'two\n', 5)).toBe('one\ntwo\n');
+    });
+
+    it('lets the next chunk continue a partial line', () => {
+      expect(keepEnd('one\ntw', 'o\n', 5)).toBe('one\ntwo\n');
+    });
+
+    it('keeps the last lines and the partial line after them', () => {
+      expect(keepEnd('a\nb\n', 'c\nd', 2)).toBe('b\nc\nd');
+    });
+  });
+
   describe('tail()', () => {
     it('keeps the last lines', () => {
       expect(tail('a\nb\nc\nd', 2)).toBe('c\nd');

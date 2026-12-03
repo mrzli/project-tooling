@@ -25,6 +25,13 @@ if (mode === 'wait') {
   process.on('SIGTERM', () => process.exit(7));
   process.send?.({ stream: 'out', text: 'ready' });
   setInterval(() => {}, 1000);
+} else if (mode === 'chunks') {
+  // Standard error in separate chunks, a pause apart.
+  process.stderr.write('chunk line 1\\n');
+  setTimeout(() => {
+    process.stderr.write('chunk line 2\\n');
+    process.exitCode = 3;
+  }, 50);
 } else {
   process.exitCode = mode === 'fail' ? 3 : 0;
 }
@@ -140,6 +147,15 @@ describe('run-logged', () => {
         'failing failed with status 3. Its standard error ends:\nerror line 1\nerror line 2',
       ]);
       expect(actual.out.at(-1)).toBe(`Log: ${actual.log}`);
+    });
+
+    it('keeps the lines of standard error written in separate chunks apart', async () => {
+      const actual = await run('chunked', ['chunks'], false);
+      expect(actual.status).toBe(3);
+      expect(actual.err.at(-1)).toBe(
+        'chunked failed with status 3. Its standard error ends:\n' +
+          'error line 1\nerror line 2\nchunk line 1\nchunk line 2',
+      );
     });
 
     it('shows the whole output on the terminal with full, and the child has no channel', async () => {
