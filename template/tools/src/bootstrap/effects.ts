@@ -135,6 +135,9 @@ export async function runStepCaptured(step: Step, environment: Environment): Pro
   return ended(step, status, child.signalCode, stdout);
 }
 
+// The disconnect of a relayed program's channel needs no reaction.
+function ignoreDisconnect(): void {}
+
 // Runs the step in environment, with the terminal's input and output. With a
 // relay, the program gets an IPC channel, as Bun documents for Bun.spawn's
 // ipc, and each message it sends goes to the relay.
@@ -147,7 +150,7 @@ export async function runInherited(
     step,
     environment,
     { stdin: 'inherit', stdout: 'inherit', stderr: 'inherit' },
-    relay === undefined ? undefined : { onMessage: relay, onDisconnect: () => {} },
+    relay === undefined ? undefined : { onMessage: relay, onDisconnect: ignoreDisconnect },
   );
   if (start.kind === 'not-started') {
     return { kind: 'not-started', status: start.end.status, problem: start.end.problem };

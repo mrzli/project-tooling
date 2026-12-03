@@ -18,10 +18,10 @@ export function logWriter(path: string): LogWriter {
   let failure: { readonly error: unknown } | undefined;
   const opened = (): Bun.FileSink => (sink ??= Bun.file(path).writer());
   return {
-    open: () => {
+    open: (): void => {
       opened();
     },
-    write: (chunk) => {
+    write: (chunk): void => {
       try {
         const written = opened().write(chunk);
         if (typeof written !== 'number') {
@@ -33,7 +33,7 @@ export function logWriter(path: string): LogWriter {
         failure ??= { error };
       }
     },
-    end: async () => {
+    end: async (): Promise<void> => {
       await sink?.end();
       if (failure !== undefined) {
         throw failure.error;

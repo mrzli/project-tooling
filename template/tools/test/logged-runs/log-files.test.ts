@@ -37,7 +37,7 @@ describe('log-files', () => {
     it('keeps the newer copy of runs that started in the same millisecond', () => {
       for (const branch of [undefined, 'main']) {
         const names = [3, 1, 2].map((copy) => logFileName(start, branch, copy));
-        expect(logsToRemove(names, 1)).toEqual(names.filter((_, index) => index !== 0));
+        expect(logsToRemove(names, 1)).toEqual(names.slice(1));
       }
     });
 
