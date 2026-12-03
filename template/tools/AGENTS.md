@@ -53,8 +53,9 @@ checks this.
 - `src/commands.ts` declares the commands once, for `@mrzli-jslib/cli`, which
   reads the words, writes the help and usage errors, and answers the
   completion. Declarations run nothing.
-- `src/run-dev.ts` maps each command to the code that runs it. Load a
-  command's code only when it runs, so help and completion stay fast.
+- `src/run-dev.ts` maps each command to the code that runs it, in the
+  template through `runParsed` in `src/dispatch.ts`. Load a command's code
+  only when it runs, so help and completion stay fast.
 - Commands get typed values from `cli`. Never read the words by hand.
 - A usage error, including a bare `bin/dev`, exits 2. Report a usage problem
   that the declaration cannot express with `cli`'s `usageError`.
@@ -63,7 +64,7 @@ checks this.
   standard error, and completes nothing on a nonzero exit.
 - Never declare a command named `__complete`.
 - A command whose full output goes to a log is a logged command. List its
-  name in `loggedCommands` in `src/commands.ts`, written as const. `run-dev.ts`
+  name in `loggedCommands` in `src/commands.ts`, written as const. `runParsed`
   then runs it in a child process (`src/logged-runs/`), with its output in
   `.scratch/temp/logs/<command>/`, the newest 20 kept, and the terminal shows
   only what the command reports and the log's path. A logged command prints
@@ -71,7 +72,7 @@ checks this.
   through `console`, so that they reach the terminal in a logged run. Build
   the program with `withLoggedRuns(program, loggedCommands, { full: true })`
   to give each logged command a `--full` flag, which shows the whole output
-  on the terminal too, and `run-dev.ts` passes its value on.
+  on the terminal too, and `runParsed` passes its value on.
 
 ## Rules
 

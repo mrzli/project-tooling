@@ -27,10 +27,13 @@
     "tools/docs/conventions/project.md",
     "tools/package.json",
     "tools/src/commands.ts",
+    "tools/src/dispatch.ts",
     "tools/src/effects.ts",
     "tools/src/run-dev.ts",
     "tools/src/verify.ts",
     "tools/test/commands.test.ts",
+    "tools/test/dispatch.test.ts",
+    "tools/test/fake-input.ts",
     "tools/test/run-dev.test.ts",
     "tools/test/verify.test.ts"
   ]

@@ -14,5 +14,7 @@ reason stated.
 
 - `src/commands.ts`: the declaration of the commands.
 - `src/run-dev.ts`: `runDev`, which reads the words and runs a command.
+- `src/dispatch.ts`: `runParsed`, which runs the command the words name,
+  as a logged run for a logged command.
 - `src/verify.ts`: the steps of `verify`, and running steps.
 - `src/effects.ts`: the real effects that `runDev` passes to the commands.
