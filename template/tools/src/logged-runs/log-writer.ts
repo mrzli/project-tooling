@@ -16,7 +16,10 @@ export interface LogWriter {
 export function logWriter(path: string): LogWriter {
   let sink: Bun.FileSink | undefined;
   let failure: { readonly error: unknown } | undefined;
-  const opened = (): Bun.FileSink => (sink ??= Bun.file(path).writer());
+  function opened(): Bun.FileSink {
+    sink ??= Bun.file(path).writer();
+    return sink;
+  }
   return {
     open: (): void => {
       opened();
