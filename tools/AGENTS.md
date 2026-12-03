@@ -37,8 +37,9 @@ Everything else is the project's own, such as `package.json`'s `name` and
    those libraries exists and is set up. An old link at that path to the
    whole owner folder is replaced by the folder. The check deletes nothing
    but symbolic links, and reports a problem when the folder holds anything
-   else. A package that links no library gets no folder. Then it runs `bun install --frozen-lockfile` when the packages are
-   missing or came from another lockfile, manifest or checkout.
+   else. A package that links no library gets no folder. Then it runs
+   `bun install --frozen-lockfile` when the packages are missing or came from
+   another lockfile, manifest or checkout.
 4. After an install, `src/dev.ts` runs the same words again in a new process,
    because Bun does not always find packages installed after it started. The
    new process finds them installed. If it would install again, it stops
