@@ -29,7 +29,7 @@ do not: their tooling lives in `~/projects/personal/mrzli-jslib/.meta`.
 - A file added to `template/` goes into `template/sync.json` in the same
   change.
 - `template/tools/docs/conventions/shared/` is a copy of `.meta`'s
-  `templates/library/docs/conventions/shared/`. Edit it there, then
+  `templates/base/docs/conventions/shared/`. Edit it there, then
   `bin/dev sync .` refreshes the copy.
 - A marker records the newest commit of this repository that changed
   `template/`, which may sit on a branch other than the main one. Bring a

@@ -38,7 +38,7 @@ const SOURCE_FILES: Readonly<Record<string, string>> = {
   '/repo/template/tools/src/run-dev.ts': 'run',
   '/repo/template/tools/src/bootstrap/index.ts': 'index',
   '/repo/template/tools/docs/conventions/shared/code-style.md': 'style',
-  '/owner/.meta/templates/library/docs/conventions/shared/code-style.md': 'style',
+  '/owner/.meta/templates/base/docs/conventions/shared/code-style.md': 'style',
 };
 
 // A project that equals the template, with the marker of an old commit.
@@ -499,7 +499,7 @@ describe('run-sync', () => {
 
     it('stops before any project when .meta is missing', async () => {
       const {
-        ['/owner/.meta/templates/library/docs/conventions/shared/code-style.md']: _style,
+        ['/owner/.meta/templates/base/docs/conventions/shared/code-style.md']: _style,
         ...rest
       } = SOURCE_FILES;
       const world = worldOf({ files: { ...rest, ...SYNCED, '/p/proj/bin/dev': 'changed' } });

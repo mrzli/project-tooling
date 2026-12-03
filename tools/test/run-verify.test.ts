@@ -79,7 +79,7 @@ const equal = {
   '/repo/template/bin/dev': 'dev',
   '/repo/template/tools/package.json': packageText,
   '/repo/template/tools/docs/conventions/shared/a.md': 'a',
-  '/owner/.meta/templates/library/docs/conventions/shared/a.md': 'a',
+  '/owner/.meta/templates/base/docs/conventions/shared/a.md': 'a',
   '/repo/bin/dev': 'dev',
   '/repo/tools/package.json': packageText,
   '/repo/tools/docs/conventions/shared/a.md': 'a',

@@ -61,7 +61,7 @@ This repository's own rules for its tools, beside the general ones in
     when any execute bit is set, otherwise 0o644, so the umask makes no
     difference. The template's
     `tools/docs/conventions/shared/` is not the source of that folder:
-    `.meta`'s `templates/library/docs/conventions/shared/` is, found in the
+    `.meta`'s `templates/base/docs/conventions/shared/` is, found in the
     owner folder, and sync fails with a message when it is missing. It never
     touches starting files.
   - The marker records the template commit: the newest commit of this

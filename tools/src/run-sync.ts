@@ -66,7 +66,7 @@ import {
 export const SHARED_CONVENTIONS = 'tools/docs/conventions/shared';
 
 // The same folder in .meta, relative to the owner folder.
-const metaSharedConventions = '.meta/templates/library/docs/conventions/shared';
+const metaSharedConventions = '.meta/templates/base/docs/conventions/shared';
 
 // What sync uses of the outside world.
 export interface SyncEffects extends ProjectFilesEffects, TemplateCommitEffects {

@@ -51,7 +51,7 @@ function worldOf(world: World) {
     ['/repo/template/tools/bunfig.toml', 'bunfig'],
     ['/repo/template/tools/bun.lock', lockText],
     ['/repo/template/tools/docs/conventions/shared/style.md', 'style'],
-    ['/owner/.meta/templates/library/docs/conventions/shared/style.md', 'style'],
+    ['/owner/.meta/templates/base/docs/conventions/shared/style.md', 'style'],
     ...projectFiles('/repo', 'repo'),
     ...projectFiles('/p/proj', 'proj'),
   ]);
@@ -174,7 +174,7 @@ describe('run-update-deps', () => {
     it('leaves the template as it is when .meta is missing', async () => {
       const world = worldOf({
         newest: '1.1.0',
-        missing: ['/owner/.meta/templates/library/docs/conventions/shared/style.md'],
+        missing: ['/owner/.meta/templates/base/docs/conventions/shared/style.md'],
       });
       expect(await runUpdateDeps(places, { only: undefined, check: false }, world.effects)).toBe(1);
       expect(world.files.get('/repo/template/tools/package.json')).toBe(packageText);
