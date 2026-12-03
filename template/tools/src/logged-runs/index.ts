@@ -3,8 +3,9 @@
 // .scratch/temp/logs/<command>/. bin/dev runs it as a child process, and the
 // terminal shows only what the command reports, then the log's path. The
 // project lists its logged commands in src/commands.ts. This folder imports
-// nothing from the tools' packages but the types of @mrzli-jslib/cli, which only
-// commands.ts and run-dev.ts load, after the install, and from ../bootstrap.
+// only from ../bootstrap and the types of @mrzli-jslib/cli, which
+// with-logged-runs.ts needs, so that it adds nothing to what src/dev.ts runs
+// before the install: only commands.ts and run-dev.ts import this folder.
 export { failureMessage, failureTailLines, tail } from './failure';
 export { keptLogs, logFileName, logsToRemove } from './log-files';
 export { isLoggedRun, loggedRunVariable } from './logged-run-variable';

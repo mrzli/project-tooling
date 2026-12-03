@@ -1,9 +1,8 @@
 // Copied from mrzli/project-tooling by its sync. Edit it there.
 import type { ArgumentsSubcommands, Command, FlagOption } from '@mrzli-jslib/cli';
 
-// The --full flag of the logged commands, in the declaration of the program.
-// Types of @mrzli-jslib/cli only, so that it is used by commands.ts and
-// run-dev.ts, which load after the install.
+// The --full flag of the logged commands, added to the program's declaration.
+// It uses only the types of @mrzli-jslib/cli.
 
 // The flag that makes a logged run show the whole output on the terminal too.
 const fullOption = {
