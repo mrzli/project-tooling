@@ -63,9 +63,7 @@ function world(setup: WorldSetup = {}) {
       return Promise.resolve();
     },
     pathExists: (path) =>
-      Promise.resolve(
-        paths.has(path) || files.has(path) || links.has(path) || folders.has(path),
-      ),
+      Promise.resolve(paths.has(path) || files.has(path) || links.has(path) || folders.has(path)),
     readLink: (path) => Promise.resolve(links.get(path)),
     replaceLink: (path, target) => {
       links.set(path, target);
@@ -235,9 +233,7 @@ describe('install', () => {
         links: { [cliLink]: join(owner, 'cli') },
         folders: [linksPath, dirname(linksPath)],
       });
-      expect((await ensureToolPackages(tools, owner, bun, emptied.effects)).kind).toBe(
-        'installed',
-      );
+      expect((await ensureToolPackages(tools, owner, bun, emptied.effects)).kind).toBe('installed');
       expect(emptied.links.size).toBe(0);
       expect(emptied.folders.has(linksPath)).toBe(false);
       expect(emptied.folders.has(dirname(linksPath))).toBe(false);
