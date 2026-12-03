@@ -1,6 +1,6 @@
 // Copied from mrzli/project-tooling by its sync. Edit it there.
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -188,6 +188,31 @@ describe('run-logged', () => {
         join(project, '.scratch/temp/logs/twice/2026-11-12T101502113Z-02-probe-branch.log'),
       );
     });
+
+    // Root ignores the folder's permissions, so the log would open.
+    it.skipIf(process.getuid?.() === 0)(
+      'stops the child when the log cannot be opened',
+      async () => {
+        const folder = join(project, '.scratch/temp/logs/unwritable');
+        const pidFile = join(project, 'unwritable.pid');
+        await mkdir(folder, { recursive: true });
+        await chmod(folder, 0o500);
+        try {
+          // The child writes its pid only after a pause, which it does not
+          // live to end when it is stopped.
+          const restart: LoggedRunInput['restart'] = [
+            'sh',
+            '-c',
+            `sleep 0.2; echo $$ > '${pidFile}'; exec sleep 30`,
+          ];
+          await expect(run('unwritable', [], false, { restart })).rejects.toThrow('EACCES');
+          await Bun.sleep(500);
+          expect(await Bun.file(pidFile).exists()).toBe(false);
+        } finally {
+          await chmod(folder, 0o700);
+        }
+      },
+    );
 
     it('ends with 127 and the problem for a program that is not found', async () => {
       const actual = await run('missing', [], false, { restart: ['no-such-program-x1'] });

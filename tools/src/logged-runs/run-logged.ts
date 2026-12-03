@@ -137,7 +137,7 @@ async function runChild(
     return { started: true, status: programEnd(await child.exited, child.signalCode).status };
   } catch (error) {
     // The child must not be left running unread when the log can't be opened
-    // or written.
+    // or the output can't be passed on.
     child.kill();
     await child.exited;
     throw error;
