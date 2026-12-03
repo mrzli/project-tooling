@@ -14,7 +14,8 @@ import {
 } from 'node:fs/promises';
 import { dirname, isAbsolute } from 'node:path';
 
-import type { InstallEffects, LinkEffects } from './install';
+import type { InstallEffects } from './install';
+import type { LinkEffects } from './links';
 import { couldNotStart, type EndSignal, programEnd } from './program-end';
 import type { Environment, InheritedEnd, NotStarted, StartFailure, Step, StepEnd } from './steps';
 

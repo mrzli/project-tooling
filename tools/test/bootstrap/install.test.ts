@@ -7,7 +7,6 @@ import {
   type InstallEffects,
   type Installed,
   installStamp,
-  linkedLibraries,
 } from '../../src/bootstrap/install';
 import type { Step } from '../../src/bootstrap/steps';
 
@@ -104,25 +103,6 @@ function problemOf(installed: Installed): string | undefined {
 }
 
 describe('install', () => {
-  describe('linkedLibraries()', () => {
-    it('lists those the manifest links through the folder of links, in any dependency field', () => {
-      expect(linkedLibraries(manifest)).toEqual(['cli']);
-      const other = JSON.stringify({
-        devDependencies: {
-          linked: 'link:.links/mrzli-jslib/assert',
-          elsewhere: 'link:../other',
-          pinned: '1.0.0',
-        },
-      });
-      expect(linkedLibraries(other)).toEqual(['assert']);
-    });
-
-    it('says why a manifest that is no JSON object cannot be read', () => {
-      expect(linkedLibraries('{')).toBe('is not valid JSON');
-      expect(linkedLibraries('[]')).toBe('is not an object');
-    });
-  });
-
   describe('installStamp()', () => {
     it('changes with the lockfile, the manifest and the tools folder', () => {
       const stamp = installStamp(tools, lockfile, manifest);
@@ -237,6 +217,13 @@ describe('install', () => {
       expect(emptied.links.size).toBe(0);
       expect(emptied.folders.has(linksPath)).toBe(false);
       expect(emptied.folders.has(dirname(linksPath))).toBe(false);
+    });
+
+    it('needs no owner folder for a package that links no library', async () => {
+      const none = JSON.stringify({ devDependencies: { oxlint: '1.0.0' } });
+      const lab = world({ files: { [join(tools, 'package.json')]: none }, paths: [] });
+      expect((await ensureToolPackages(tools, owner, bun, lab.effects)).kind).toBe('installed');
+      expect(lab.links.size).toBe(0);
     });
 
     it('fails for a linked name that is not the folder of a library', async () => {

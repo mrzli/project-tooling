@@ -12,8 +12,9 @@ export {
   startProgram,
 } from './effects';
 export type { Channel, Relay } from './effects';
-export { ensureToolPackages, linkedLibraries, linkLibraries, linksFolder } from './install';
-export type { LinkEffects } from './install';
+export { ensureToolPackages } from './install';
+export { linkManifestLibraries } from './links';
+export type { LinkEffects } from './links';
 export { ignoringInterrupts } from './interrupts';
 export { isRecord } from './is-record';
 export { ensureNever } from './never';
