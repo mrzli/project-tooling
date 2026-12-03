@@ -35,7 +35,9 @@ export interface LinkEffects {
   // is missing or is not a symbolic link.
   readonly readLink: (path: string) => Promise<string | undefined>;
   // Makes the path a symbolic link to the target, with the folders it needs,
-  // replacing a symbolic link that is there.
+  // replacing a symbolic link that is there, its target missing or not.
+  // Throws for anything else at the path, such as a file or a folder, and
+  // leaves it as it is.
   readonly replaceLink: (path: string, target: string) => Promise<void>;
   // The names of what a folder holds, or undefined when the path is missing
   // or is not a folder, a symbolic link to a folder counting as not a folder.
