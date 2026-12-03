@@ -143,22 +143,11 @@ export async function runInherited(
   environment: Environment,
   relay: Relay | undefined,
 ): Promise<InheritedEnd> {
-  const options = {
-    cwd: step.cwd,
-    env: { ...environment },
-    stdin: 'inherit',
-    stdout: 'inherit',
-    stderr: 'inherit',
-  } as const;
-  const start = await startWith(step, environment, () =>
-    relay === undefined
-      ? Bun.spawn([...step.argv], options)
-      : Bun.spawn([...step.argv], {
-          ...options,
-          ipc: (message: unknown) => {
-            relay(message);
-          },
-        }),
+  const start = await startProgram(
+    step,
+    environment,
+    { stdin: 'inherit', stdout: 'inherit', stderr: 'inherit' },
+    relay === undefined ? undefined : { onMessage: relay, onDisconnect: () => {} },
   );
   if (start.kind === 'not-started') {
     return { kind: 'not-started', status: start.end.status, problem: start.end.problem };
