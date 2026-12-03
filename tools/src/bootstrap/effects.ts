@@ -5,7 +5,6 @@ import {
   readdir,
   readFile,
   readlink,
-  rm,
   rmdir,
   stat,
   symlink,
@@ -252,9 +251,13 @@ async function readLink(path: string): Promise<string | undefined> {
   }
 }
 
+// Removes only a symbolic link at the path, so that anything else there
+// makes it throw and stays as it is.
 async function replaceLink(path: string, target: string): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
-  await rm(path, { force: true });
+  if (await pathExists(path)) {
+    await removeLink(path);
+  }
   await symlink(target, path);
 }
 

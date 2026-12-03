@@ -1,6 +1,16 @@
 // Copied from mrzli/project-tooling by its sync. Edit it there.
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
-import { chmod, lstat, mkdir, mkdtemp, readdir, rm, symlink, writeFile } from 'node:fs/promises';
+import {
+  chmod,
+  lstat,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readlink,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -164,6 +174,47 @@ describe('effects', () => {
         await expect(linkEffects.listFolder(join(closed, 'inside'))).rejects.toThrow();
       },
     );
+  });
+
+  describe('linkEffects.replaceLink()', () => {
+    it('replaces a link with one to the new target', async () => {
+      const links = await linksFolder();
+      await mkdir(join(links, 'old'));
+      await mkdir(join(links, 'new'));
+      await symlink(join(links, 'old'), join(links, 'link'));
+      await linkEffects.replaceLink(join(links, 'link'), join(links, 'new'));
+      expect(await readlink(join(links, 'link'))).toBe(join(links, 'new'));
+      expect((await readdir(links)).toSorted()).toEqual(['link', 'new', 'old']);
+    });
+
+    it('replaces a link whose target is missing', async () => {
+      const links = await linksFolder();
+      await symlink(join(links, 'missing'), join(links, 'link'));
+      await linkEffects.replaceLink(join(links, 'link'), join(links, 'target'));
+      expect(await readlink(join(links, 'link'))).toBe(join(links, 'target'));
+    });
+
+    it('makes a missing link with the folders it needs', async () => {
+      const links = await linksFolder();
+      const path = join(links, 'a', 'b', 'link');
+      await linkEffects.replaceLink(path, join(links, 'target'));
+      expect(await readlink(path)).toBe(join(links, 'target'));
+    });
+
+    it('throws for a file and a folder, and leaves them', async () => {
+      const links = await linksFolder();
+      await writeFile(join(links, 'file'), 'text');
+      await mkdir(join(links, 'inner'));
+      await writeFile(join(links, 'inner', 'kept'), 'text');
+      await expect(
+        linkEffects.replaceLink(join(links, 'file'), join(links, 'target')),
+      ).rejects.toThrow('is not a symbolic link');
+      await expect(
+        linkEffects.replaceLink(join(links, 'inner'), join(links, 'target')),
+      ).rejects.toThrow('is not a symbolic link');
+      expect((await lstat(join(links, 'file'))).isFile()).toBe(true);
+      expect(await readdir(join(links, 'inner'))).toEqual(['kept']);
+    });
   });
 
   describe('linkEffects.removeLink()', () => {
