@@ -13,6 +13,7 @@ async function run(words: readonly string[]) {
     width: 80,
     processors: 1,
     projectFolder: '/p/project',
+    mainCheckout: '/p/project',
     ownerFolder: '/p/mrzli-jslib',
     workingFolder: '/p/project',
     temporaryFolder: '/tmp',

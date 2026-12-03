@@ -19,7 +19,7 @@ export type { LinkAction, LinkEffects, LinkResult } from './links';
 export { ignoringInterrupts } from './interrupts';
 export { isRecord } from './is-record';
 export { ensureNever } from './never';
-export { findOwnerFolder } from './owner-folder';
+export { findCheckout } from './checkout';
 export { couldNotStart, exitCodeOf, programEnd, signalExitCode, signalName } from './program-end';
 export type {
   CapturedEnd,
@@ -31,3 +31,5 @@ export type {
   Step,
 } from './steps';
 export { isRestarted, restartEnvironment, startAction, withoutRestartMark } from './start';
+export { parseWorktreeList } from './worktrees';
+export type { Worktree } from './worktrees';
