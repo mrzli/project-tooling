@@ -37,7 +37,7 @@ Archon's `arc projects local`, keeping those with the marker file
 `tools/project-tooling.json`, or takes the folders you give, with or without a
 marker. It overwrites the files that `template/sync.json` lists as owned, takes
 the owned fields of `tools/package.json` and keeps the project's own, copies
-`tools/docs/conventions/shared/` from `.meta`'s library template, and never
+`tools/docs/conventions/shared/` from `.meta`'s base template, and never
 touches the starting files. Each changed project is synced in a new Git
 worktree in a temporary folder, on its own branch
 `sync-project-tooling-<commit>` from its `main` or `master` branch, with its
