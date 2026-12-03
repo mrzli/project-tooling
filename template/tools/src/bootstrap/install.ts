@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 
+import { isRecord } from './is-record';
 import type { Step, StepEnd } from './steps';
 
 // The install of the tools' own packages (tools/package.json), which bin/dev
@@ -182,10 +183,6 @@ async function ensureOwnerLink(
   }
   await effects.replaceLink(linkPath, ownerFolder);
   return undefined;
-}
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 // Bun's install of the packages from the lockfile. --frozen-lockfile keeps

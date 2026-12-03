@@ -1,5 +1,5 @@
 // Copied from mrzli/project-tooling by its sync. Edit it there.
-import type { DevOutput } from '../bootstrap';
+import { type DevOutput, isRecord } from '../bootstrap';
 
 // What a command reports for the terminal: its progress and its summary.
 
@@ -16,10 +16,10 @@ export type Reporter = Pick<DevOutput, 'out' | 'err'>;
 
 // Whether the message that a child sent through its IPC channel is a report.
 export function isReport(message: unknown): message is Report {
-  if (typeof message !== 'object' || message === null) {
+  if (!isRecord(message)) {
     return false;
   }
-  const { stream, text } = message as { stream?: unknown; text?: unknown };
+  const { stream, text } = message;
   return (stream === 'out' || stream === 'err') && typeof text === 'string';
 }
 

@@ -8,6 +8,7 @@ export { installEffects, runInherited, runStepCaptured, startProgram } from './e
 export type { Channel, Relay } from './effects';
 export { ensureToolPackages } from './install';
 export { ignoringInterrupts } from './interrupts';
+export { isRecord } from './is-record';
 export { ensureNever } from './never';
 export { findOwnerFolder } from './owner-folder';
 export { couldNotStart, exitCodeOf, programEnd, signalExitCode, signalName } from './program-end';

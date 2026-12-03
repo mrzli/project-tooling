@@ -49,6 +49,7 @@ describe('report', () => {
     it('refuses anything else', () => {
       expect(isReport('x')).toBe(false);
       expect(isReport(undefined)).toBe(false);
+      expect(isReport([])).toBe(false);
       expect(isReport({ stream: 'other', text: 'x' })).toBe(false);
       expect(isReport({ stream: 'out' })).toBe(false);
     });
