@@ -27,6 +27,7 @@ const templatePackage =
 const ownPackage = JSON.stringify({
   name: 'proj-tooling',
   type: 'module',
+  dependencies: { cli: 'link:.links/mrzli-jslib/cli' },
   devDependencies: { oxlint: '2.0.0', own: '1.0.0' },
 });
 
@@ -141,9 +142,17 @@ function worldOf(world: World = {}) {
         ? Promise.reject(new Error(`no ${object}`))
         : Promise.resolve(new TextEncoder().encode(content));
     },
-    makeLink: (path, target) => {
-      steps.push(`link ${path} -> ${target}`);
-      return Promise.resolve();
+    // The owner folder holds the library cli, and no links are made yet.
+    link: {
+      pathExists: (path) => Promise.resolve(path === '/owner' || path === '/owner/cli'),
+      readLink: () => Promise.resolve(undefined),
+      listFolder: () => Promise.resolve(undefined),
+      replaceLink: (path, target) => {
+        steps.push(`link ${path} -> ${target}`);
+        return Promise.resolve();
+      },
+      removeLink: () => Promise.reject(new Error('no link to remove')),
+      removeEmptyFolder: () => Promise.reject(new Error('no folder to remove')),
     },
     listFiles: (folder) =>
       Promise.resolve(
@@ -198,6 +207,7 @@ const DRIFTED: Readonly<Record<string, string>> = {
   '/p/proj/tools/package.json': JSON.stringify({
     name: 'proj-tooling',
     type: 'module',
+    dependencies: { cli: 'link:.links/mrzli-jslib/cli' },
     devDependencies: { oxlint: '1.0.0', own: '1.0.0' },
   }),
 };
@@ -345,7 +355,7 @@ describe('run-sync', () => {
         '/p/proj: git for-each-ref --format=%(refname) refs/heads/main refs/heads/master refs/heads/sync-project-tooling-0123456',
         `/p/proj: git worktree add --quiet --detach ${WORKTREE} refs/heads/main`,
         `${WORKTREE}: git switch --quiet -c sync-project-tooling-0123456`,
-        `link ${WORKTREE}/tools/.links/mrzli-jslib -> /owner`,
+        `link ${WORKTREE}/tools/.links/mrzli-jslib/cli -> /owner/cli`,
         `${WORKTREE}/tools: /runtime/bun install`,
         `${WORKTREE}: ${WORKTREE}/bin/dev verify`,
         `${WORKTREE}: git add --all -- ${touched}`,

@@ -42,6 +42,14 @@ function effectsOf(
     removeFolder: () => Promise.resolve(),
     makeTemporaryFolder: (prefix) => Promise.resolve(`/tmp/${prefix}1`),
     makeLink: () => Promise.resolve(),
+    link: {
+      pathExists: () => Promise.resolve(false),
+      readLink: () => Promise.resolve(undefined),
+      listFolder: () => Promise.resolve(undefined),
+      replaceLink: () => Promise.resolve(),
+      removeLink: () => Promise.resolve(),
+      removeEmptyFolder: () => Promise.resolve(),
+    },
     pathKind: (path) =>
       Promise.resolve(path === '/repo' || path === '/repo/.git' ? 'folder' : 'missing'),
     listFiles: (folder) =>

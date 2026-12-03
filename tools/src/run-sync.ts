@@ -1,6 +1,6 @@
 import { dirname, join, resolve } from 'node:path';
 
-import type { ProgramEnd, Step } from './bootstrap';
+import type { LinkEffects, ProgramEnd, Step } from './bootstrap';
 import type { PathKind } from './effects';
 import { loadManifest, type Manifest, TEMPLATE_FOLDER } from './manifest';
 import {
@@ -26,8 +26,8 @@ import {
   commitMessage,
   currentBranchProblem,
   failureLines,
+  linkPackageLibraries,
   markerChanges,
-  OWNER_LINK,
   parseArcProjects,
   type Project,
   type ProjectFailure,
@@ -87,8 +87,8 @@ export interface SyncEffects extends ProjectFilesEffects, TemplateCommitEffects 
   // Reads a file of a commit in the Git repository at folder, as bytes.
   // object names it as <commit>:<path>. Throws when Git fails.
   readonly readCommittedFile: (folder: string, object: string) => Promise<Uint8Array>;
-  // Makes the path a symbolic link to the target, with the folders it needs.
-  readonly makeLink: (path: string, target: string) => Promise<void>;
+  // What linking the libraries in a tools folder uses, as the bootstrap does.
+  readonly link: LinkEffects;
   // What is at a path, following links.
   readonly pathKind: (path: string) => Promise<PathKind>;
   // Runs a step with its output on the terminal.
@@ -923,10 +923,6 @@ async function syncOther(
     }
     branchMade = true;
     effects.out(`== ${project.name}`);
-    await effects.makeLink(
-      join(worktree, dirname(source.manifest.package.path), OWNER_LINK),
-      places.ownerFolder,
-    );
     const failure = await applySync(worktree, planned, commit, source, places, effects);
     if (failure !== undefined) {
       return {
@@ -1000,10 +996,23 @@ async function applySync(
     await effects.writeText(join(folder, MARKER_PATH), markerText(commit));
   }
   changeLines(planned.changes, false).forEach(effects.out);
+  const toolsFolder = join(folder, dirname(manifest.package.path));
+  // The worktree lacks the links to the libraries (Git ignores them), which
+  // bun resolves before it installs. The synced package.json decides which.
+  const packageText = await effects.readText(join(toolsFolder, 'package.json'));
+  const linkProblem = await linkPackageLibraries(
+    toolsFolder,
+    packageText ?? '',
+    places.ownerFolder,
+    effects.link,
+  );
+  if (linkProblem !== undefined) {
+    return `could not link the libraries: ${linkProblem}`;
+  }
   if (planned.plan.packageChanged) {
     const install = await effects.runStep({
       name: 'bun install',
-      cwd: join(folder, dirname(manifest.package.path)),
+      cwd: toolsFolder,
       argv: [places.bun, 'install'],
     });
     if (install.problem !== undefined) {

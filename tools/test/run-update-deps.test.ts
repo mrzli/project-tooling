@@ -21,6 +21,7 @@ const manifest = JSON.stringify({
 });
 const packageText = JSON.stringify({
   name: '{{name}}-tooling',
+  dependencies: { cli: 'link:.links/mrzli-jslib/cli' },
   devDependencies: { oxlint: '1.0.0' },
 });
 const lockText = '{ "name": "{{name}}-tooling", "oxlint": "1.0.0" }';
@@ -102,9 +103,17 @@ function worldOf(world: World) {
     makeTemporaryFolder: (prefix) => Promise.resolve(`/tmp/${prefix}1`),
     listFiles: (folder) => Promise.resolve(below(folder)),
     pathKind: () => Promise.resolve('missing'),
-    makeLink: (path, target) => {
-      steps.push(`link ${path} -> ${target}`);
-      return Promise.resolve();
+    // The owner folder holds the library cli, and no links are made yet.
+    link: {
+      pathExists: (path) => Promise.resolve(path === '/owner' || path === '/owner/cli'),
+      readLink: () => Promise.resolve(undefined),
+      listFolder: () => Promise.resolve(undefined),
+      replaceLink: (path, target) => {
+        steps.push(`link ${path} -> ${target}`);
+        return Promise.resolve();
+      },
+      removeLink: () => Promise.reject(new Error('no link to remove')),
+      removeEmptyFolder: () => Promise.reject(new Error('no folder to remove')),
     },
     withScratchFolder: (use) => use('/scratch'),
     readCommittedFile: (folder, object) =>
@@ -225,7 +234,7 @@ describe('run-update-deps', () => {
       expect(world.files.get('/repo/template/tools/bun.lock')).toBe(
         '{ "name": "{{name}}-tooling", "oxlint": "1.1.0" }',
       );
-      expect(world.steps).toContain('link /scratch/.links/mrzli-jslib -> /owner');
+      expect(world.steps).toContain('link /scratch/.links/mrzli-jslib/cli -> /owner/cli');
       expect(world.steps).toContain(
         'git add -- /repo/template/tools/package.json /repo/template/tools/bun.lock',
       );

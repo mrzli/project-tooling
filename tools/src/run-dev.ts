@@ -1,6 +1,6 @@
 import { read, usageError, type Values } from '@mrzli-jslib/cli';
 
-import { type DevInput, ensureNever, runStepCaptured } from './bootstrap';
+import { type DevInput, ensureNever, linkEffects, runStepCaptured } from './bootstrap';
 import { devProgram, sync, updateDeps } from './commands';
 import {
   listFiles,
@@ -52,6 +52,7 @@ export async function runDev(input: DevInput): Promise<number> {
     withScratchFolder: (use) => withScratchFolder(input.temporaryFolder, use),
     makeTemporaryFolder: (prefix) => makeTemporaryFolder(input.temporaryFolder, prefix),
     makeLink,
+    link: linkEffects,
     listFiles,
     pathKind,
     runStepCaptured: (step) => runStepCaptured(step, input.environment),

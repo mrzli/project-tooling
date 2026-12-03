@@ -10,7 +10,7 @@ import {
   syncProjects,
   type SyncPlaces,
 } from './run-sync';
-import { OWNER_LINK, type ProjectQuery } from './sync';
+import { linkPackageLibraries, type ProjectQuery } from './sync';
 import {
   depsCommitMessage,
   depsReportLines,
@@ -178,7 +178,15 @@ async function regenerateLock(
     await effects.writeText(join(folder, 'package.json'), fillName(packageText));
     await effects.writeText(join(folder, bunfigName), bunfigText);
     await effects.writeText(join(folder, lockfileName), fillName(lockText));
-    await effects.makeLink(join(folder, OWNER_LINK), places.ownerFolder);
+    const linkProblem = await linkPackageLibraries(
+      folder,
+      fillName(packageText),
+      places.ownerFolder,
+      effects.link,
+    );
+    if (linkProblem !== undefined) {
+      return { kind: 'problem', message: `Could not link the libraries: ${linkProblem}` };
+    }
     const end = await effects.runStepCaptured({
       name: 'bun install --lockfile-only',
       cwd: folder,
