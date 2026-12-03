@@ -145,6 +145,32 @@ describe('effects', () => {
     });
   });
 
+  describe('linkEffects.pathExists()', () => {
+    it('is true for a file, a folder, a link and a link whose target is missing', async () => {
+      const links = await linksFolder();
+      await writeFile(join(links, 'file'), 'text');
+      await mkdir(join(links, 'inner'));
+      await symlink(join(links, 'inner'), join(links, 'link'));
+      await symlink(join(links, 'missing'), join(links, 'dangling'));
+      expect(
+        await Promise.all(
+          ['file', 'inner', 'link', 'dangling'].map((name) =>
+            linkEffects.pathExists(join(links, name)),
+          ),
+        ),
+      ).toEqual([true, true, true, true]);
+    });
+
+    it('is false for a missing path', async () => {
+      const links = await linksFolder();
+      expect(await linkEffects.pathExists(join(links, 'missing'))).toBe(false);
+    });
+
+    it.skipIf(process.getuid?.() === 0)('rejects an error other than a missing path', async () => {
+      await expect(linkEffects.pathExists(join(closed, 'inside'))).rejects.toThrow();
+    });
+  });
+
   describe('linkEffects.listFolder()', () => {
     it('gives the names of what a folder holds, links included', async () => {
       const links = await linksFolder();
