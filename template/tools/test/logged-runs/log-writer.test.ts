@@ -44,9 +44,13 @@ describe('log-writer', () => {
       expect(await Bun.file(path).exists()).toBe(false);
     });
 
-    it('closes the file on end and then throws a failed write', async () => {
-      // /dev/full fails every write with ENOSPC. A chunk larger than the
-      // writer's buffer is written at once, so the write itself fails.
+    it('throws a failed write on end', async () => {
+      // /dev/full fails every write with ENOSPC; it exists on Linux only. The
+      // test relies on a chunk larger than the writer's buffer being written
+      // at once, so that the write itself fails and the writer records it.
+      // Bun documents the buffer's highWaterMark option but not its default
+      // size: should the default grow past this chunk, end would still throw,
+      // from the sink's own end, and the recording would go untested.
       const writer = logWriter('/dev/full');
       writer.write('x'.repeat(4 * 1024 * 1024));
       await expect(writer.end()).rejects.toThrow('ENOSPC');
