@@ -125,16 +125,22 @@ async function runChild(
     output.err(start.end.problem);
     return { started: false, status: start.end.status };
   }
-  log.open();
   const { child } = start;
   const stopPassing = passingOnStops(input.events, child);
   try {
+    log.open();
     await Promise.all([
       copyStream(child.stdout, log.write, full ? output.writeOut : undefined, () => {}),
       copyStream(child.stderr, log.write, full ? output.writeErr : undefined, keepErrors),
       disconnected,
     ]);
     return { started: true, status: programEnd(await child.exited, child.signalCode).status };
+  } catch (error) {
+    // The child must not be left running unread when the log can't be opened
+    // or written.
+    child.kill();
+    await child.exited;
+    throw error;
   } finally {
     stopPassing();
   }
