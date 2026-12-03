@@ -5,6 +5,8 @@
 // write is thrown by end, after the file is closed.
 export interface LogWriter {
   // Creates the file, so that it exists even when the child writes nothing.
+  // It relies on Bun.file(path).writer() creating the file when it is
+  // called, which Bun does not document. The writer's tests cover it.
   readonly open: () => void;
   readonly write: (chunk: Uint8Array | string) => void;
   // Closes the file when it is open, and throws the first failed write.
