@@ -1000,9 +1000,12 @@ async function applySync(
   // The worktree lacks the links to the libraries (Git ignores them), which
   // bun resolves before it installs. The synced package.json decides which.
   const packageText = await effects.readText(join(toolsFolder, 'package.json'));
+  if (packageText === undefined) {
+    return `${join(toolsFolder, 'package.json')} is missing`;
+  }
   const linkProblem = await linkPackageLibraries(
     toolsFolder,
-    packageText ?? '',
+    packageText,
     places.ownerFolder,
     effects.link,
   );

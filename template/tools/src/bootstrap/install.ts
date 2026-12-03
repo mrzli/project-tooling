@@ -204,7 +204,7 @@ function isLibraryName(name: string): boolean {
 // library are there. An old link at linksFolder, such as one to the whole
 // owner folder, is replaced by the folder. A missing or wrong link in the
 // folder is made right, and a link to a library that is no longer linked is
-// removed. No library gets no folder. It changes nothing, and returns the
+// removed. A package that links no library gets no folder. It changes nothing, and returns the
 // problem, when the path is neither a folder nor a symbolic link or the folder
 // holds anything other than symbolic links.
 export async function linkLibraries(
