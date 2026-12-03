@@ -1,26 +1,38 @@
 // Copied from mrzli/project-tooling by its sync. Edit it there.
 import { describe, expect, it } from 'bun:test';
 
-import { findOwnerFolder, ownerFolderOf } from '../../src/bootstrap/owner-folder';
+import { findCheckout, mainCheckoutOf, ownerFolderOf } from '../../src/bootstrap/checkout';
 import type { Step, StepEnd } from '../../src/bootstrap/steps';
 
-describe('owner-folder', () => {
+describe('checkout', () => {
+  describe('mainCheckoutOf()', () => {
+    it("is the parent of Git's common folder", () => {
+      expect(mainCheckoutOf('/home/u/projects/personal/mrzli/project/.git')).toBe(
+        '/home/u/projects/personal/mrzli/project',
+      );
+    });
+  });
+
   describe('ownerFolderOf()', () => {
-    it("is mrzli-jslib two levels above the main checkout, found from Git's common folder", () => {
-      expect(ownerFolderOf('/home/u/projects/personal/mrzli/project/.git')).toBe(
+    it('is mrzli-jslib two levels above the main checkout', () => {
+      expect(ownerFolderOf('/home/u/projects/personal/mrzli/project')).toBe(
         '/home/u/projects/personal/mrzli-jslib',
       );
     });
   });
 
-  describe('findOwnerFolder()', () => {
+  describe('findCheckout()', () => {
     it("asks Git for its common folder in the project's folder, which works in a worktree too", async () => {
       const steps: Step[] = [];
-      const actual = await findOwnerFolder('/p/mrzli/project/.claude/worktrees/x', (step) => {
+      const actual = await findCheckout('/p/mrzli/project/.claude/worktrees/x', (step) => {
         steps.push(step);
         return Promise.resolve({ problem: undefined, stdout: '/p/mrzli/project/.git\n' });
       });
-      expect(actual).toEqual({ kind: 'found', path: '/p/mrzli-jslib' });
+      expect(actual).toEqual({
+        kind: 'found',
+        mainCheckout: '/p/mrzli/project',
+        ownerFolder: '/p/mrzli-jslib',
+      });
       expect(steps).toEqual([
         {
           name: 'git rev-parse',
@@ -32,7 +44,7 @@ describe('owner-folder', () => {
 
     it('reports a problem when Git cannot find the main checkout', async () => {
       const failed: StepEnd = { problem: 'git rev-parse failed (exit status 128)', stdout: '' };
-      const actual = await findOwnerFolder('/somewhere', () => Promise.resolve(failed));
+      const actual = await findCheckout('/somewhere', () => Promise.resolve(failed));
       expect(actual).toEqual({
         kind: 'problem',
         message:

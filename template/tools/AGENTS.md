@@ -27,9 +27,9 @@ Everything else is the project's own, such as `package.json`'s `name` and
 1. `bin/dev` runs `src/dev.ts` with Bun, without loading a `.env`, and with
    the `@mrzli-jslib/source` condition, so linked libraries resolve to their
    TypeScript source and need no build.
-2. `src/dev.ts` finds the owner folder: `mrzli-jslib` two levels above the
-   main checkout, found through Git's common folder, so a worktree finds it
-   too.
+2. `src/dev.ts` finds the main checkout through Git's common folder, so a
+   worktree finds it too, and the owner folder: `mrzli-jslib` two levels
+   above the main checkout.
 3. Except for the shell's completion, `src/bootstrap/` checks the install. It
    makes `.links/mrzli-jslib` a real folder that holds one symbolic link to
    each library linked as `link:.links/mrzli-jslib/<name>`, each to
@@ -91,7 +91,9 @@ checks this.
   working folder, the system's temporary folder, the processor count, the
   script's location, the clock, the channel to a parent `bin/dev`, the stop
   signals and the exit event, and ending the process. It passes them down in
-  `runDev`'s input: the temporary folder as `temporaryFolder`, the processor
+  `runDev`'s input: the main checkout, found through Git, as `mainCheckout`,
+  and the owner folder derived from it as `ownerFolder`, the temporary
+  folder as `temporaryFolder`, the processor
   count as `processors`, the clock and the channel as `now` and
   `sendToParent`, the signals and the exit event as `events`, and ending the
   process as `exit`. `ignoringInterrupts` from `bootstrap` takes
@@ -109,6 +111,9 @@ checks this.
   the file, which it replaces, with the problem there when the program could
   not start, and gives `InheritedEnd`. `startProgram` is the base for other
   needs.
+- `parseWorktreeList` from `bootstrap` parses the output of
+  `git worktree list --porcelain` into `Worktree`s, the main worktree first.
+  The project runs Git itself.
 - Import modules without `.ts` extensions. Oxlint checks this.
 - When the project runs Oxlint or oxfmt from its root, leave `tools/` out of
   those runs. The owned `.oxlintrc.json` is type-aware, and an Oxlint run from

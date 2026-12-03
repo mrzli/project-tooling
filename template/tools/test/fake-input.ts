@@ -10,6 +10,7 @@ export function fakeInput(words: readonly string[], overrides: Partial<DevInput>
     width: 80,
     processors: 1,
     projectFolder: '/p/project',
+    mainCheckout: '/p/project',
     ownerFolder: '/p/mrzli-jslib',
     workingFolder: '/p/project',
     temporaryFolder: '/tmp',

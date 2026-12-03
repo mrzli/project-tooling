@@ -8,7 +8,7 @@ import {
   ensureNever,
   ensureToolPackages,
   exitCodeOf,
-  findOwnerFolder,
+  findCheckout,
   ignoringInterrupts,
   installEffects,
   isRestarted,
@@ -83,9 +83,9 @@ const output: DevOutput = {
 };
 
 async function main(words: readonly string[]): Promise<number> {
-  const owner = await findOwnerFolder(projectFolder, (step) => runStepCaptured(step, environment));
-  if (owner.kind === 'problem') {
-    output.err(`bin/dev: ${owner.message}`);
+  const checkout = await findCheckout(projectFolder, (step) => runStepCaptured(step, environment));
+  if (checkout.kind === 'problem') {
+    output.err(`bin/dev: ${checkout.message}`);
     return 1;
   }
   // The completion runs on every Tab and must stay fast and quiet, so it
@@ -94,7 +94,7 @@ async function main(words: readonly string[]): Promise<number> {
   if (words[0] !== completeRequest) {
     const installed = await ensureToolPackages(
       join(projectFolder, 'tools'),
-      owner.path,
+      checkout.ownerFolder,
       bun,
       installEffects(output.err, environment),
     );
@@ -121,7 +121,8 @@ async function main(words: readonly string[]): Promise<number> {
     width: process.stdout.columns ?? defaultWidth,
     processors,
     projectFolder,
-    ownerFolder: owner.path,
+    mainCheckout: checkout.mainCheckout,
+    ownerFolder: checkout.ownerFolder,
     workingFolder,
     temporaryFolder,
     environment,

@@ -39,6 +39,8 @@ export interface DevInput {
   readonly processors: number;
   // The checkout that runs, the main one or a worktree.
   readonly projectFolder: string;
+  // The folder of the project's main checkout, the same in a worktree.
+  readonly mainCheckout: string;
   // ~/projects/personal/mrzli-jslib, which holds the linked libraries.
   readonly ownerFolder: string;
   // The folder bin/dev started in, for relative paths in the arguments.
