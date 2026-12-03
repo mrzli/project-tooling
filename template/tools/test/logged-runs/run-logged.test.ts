@@ -203,13 +203,23 @@ describe('run-logged', () => {
           const restart: LoggedRunInput['restart'] = [
             'sh',
             '-c',
-            `sleep 0.2; echo $$ > '${pidFile}'; exec sleep 30`,
+            `sleep 0.2; echo $$ > '${pidFile}'; exec sleep 2`,
           ];
+          // Ends 1 s after the start.
+          const checkTime = Bun.sleep(1000);
           await expect(run('unwritable', [], false, { restart })).rejects.toThrow('EACCES');
-          await Bun.sleep(500);
+          await checkTime;
           expect(await Bun.file(pidFile).exists()).toBe(false);
         } finally {
           await chmod(folder, 0o700);
+          // A child that was not stopped wrote its pid: stop it here.
+          if (await Bun.file(pidFile).exists()) {
+            try {
+              process.kill(Number((await Bun.file(pidFile).text()).trim()));
+            } catch {
+              // It has ended already.
+            }
+          }
         }
       },
     );
