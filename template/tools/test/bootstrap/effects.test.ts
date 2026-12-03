@@ -9,13 +9,14 @@ import type { Step } from '../../src/bootstrap/steps';
 
 const ignored = { stdin: 'ignore', stdout: 'ignore', stderr: 'ignore' } as const;
 
-// A folder with an executable script, a file that is not executable, and a
-// folder that can't be read.
+// A folder for the tests, with an executable script, a file that is not
+// executable, and a folder that can't be read, and below which the link tests
+// make their own folders.
 let folder = '';
 let closed = '';
 
 beforeAll(async () => {
-  folder = await mkdtemp(join(tmpdir(), 'start-program-'));
+  folder = await mkdtemp(join(tmpdir(), 'bootstrap-effects-'));
   await writeFile(join(folder, 'succeed'), '#!/bin/sh\nexit 0\n');
   await chmod(join(folder, 'succeed'), 0o755);
   await writeFile(join(folder, 'plain'), 'not a program\n');
@@ -156,6 +157,13 @@ describe('effects', () => {
         ),
       ).toEqual([undefined, undefined, undefined, undefined]);
     });
+
+    it.skipIf(process.getuid?.() === 0)(
+      'rejects an error other than a missing path or one below a file',
+      async () => {
+        await expect(linkEffects.listFolder(join(closed, 'inside'))).rejects.toThrow();
+      },
+    );
   });
 
   describe('linkEffects.removeLink()', () => {
