@@ -208,6 +208,9 @@ describe('links', () => {
       readLink: (path) => Promise.resolve(links.get(path)),
       replaceLink: (path, target) => {
         calls.push(`set ${path}`);
+        if (paths.has(path) || folders.has(path)) {
+          return Promise.reject(new Error(`${path} is not a symbolic link`));
+        }
         links.set(path, target);
         for (let folder = dirname(path); folder !== '/'; folder = dirname(folder)) {
           folders.add(folder);
