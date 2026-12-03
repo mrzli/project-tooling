@@ -37,7 +37,9 @@ Everything else is the project's own, such as `package.json`'s `name` and
    those libraries exists and is set up. An old link at that path to the
    whole owner folder is replaced by the folder. The check deletes nothing
    but symbolic links, and reports a problem when the folder holds anything
-   else. A package that links no library gets no folder. Then it runs
+   else. A package that links no library gets no folder and needs no owner
+   folder. `src/bootstrap/links.ts` decides what to do in a pure function
+   from what it finds, and does it through the effects. Then it runs
    `bun install --frozen-lockfile` when the packages are missing or came from
    another lockfile, manifest or checkout.
 4. After an install, `src/dev.ts` runs the same words again in a new process,
