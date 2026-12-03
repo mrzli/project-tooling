@@ -23,10 +23,12 @@ Copied from the mrzli-jslib meta repository by `.meta/bin/dev libs sync`. Edit i
   same change.
 - `AGENTS.md` is for agents and contributors: what the library is and how to
   build and check it. It points to `docs/conventions/shared/` for the rules
-  that all `@mrzli-jslib/*` libraries share, and to
+  that all `@mrzli-jslib/*` libraries share, to the folder of the library's
+  type, such as `docs/conventions/react/`, for the rules of its type, and to
   `docs/conventions/library.md` for the library's own rules.
-- `docs/conventions/shared/` holds those shared rules. They are copied from
-  the meta repository and edited there.
+- `docs/conventions/shared/` holds those shared rules, and the type's folder
+  the rules of the type. They are copied from the meta repository and edited
+  there.
 - Code comments follow [the code style](code-style.md#comments). JSDoc
   comments on exports also follow the rules below.
 
