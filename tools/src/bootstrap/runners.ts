@@ -2,7 +2,7 @@
 import { closeSync, openSync, writeSync } from 'node:fs';
 
 import { startProgram } from './effects';
-import { programEnd } from './program-end';
+import { notStartedEnd, programEnd } from './program-end';
 import type { CapturedEnd, Environment, InheritedEnd, Step } from './steps';
 
 // Runners for the project's programs, built on startProgram. A program that is
@@ -27,7 +27,7 @@ export function runPiped(
 
 // Runs the step without input, with its output and its errors in the file,
 // which it replaces. The file holds the problem of a program that cannot be
-// started.
+// started. Throws when the file cannot be opened for writing.
 export async function runToFile(
   step: Step,
   environment: Environment,
@@ -42,7 +42,7 @@ export async function runToFile(
     });
     if (start.kind === 'not-started') {
       writeSync(output, `${start.end.problem}\n`);
-      return { kind: 'not-started', status: start.end.status, problem: start.end.problem };
+      return notStartedEnd(start.end);
     }
     const { child } = start;
     const status = await child.exited;
@@ -59,7 +59,7 @@ async function runWithInput(
 ): Promise<CapturedEnd> {
   const start = await startProgram(step, environment, { stdin, stdout: 'pipe', stderr: 'pipe' });
   if (start.kind === 'not-started') {
-    return { kind: 'not-started', status: start.end.status, problem: start.end.problem };
+    return notStartedEnd(start.end);
   }
   const { child } = start;
   const [output, errors, status] = await Promise.all([
@@ -67,5 +67,10 @@ async function runWithInput(
     new Response(child.stderr).text(),
     child.exited,
   ]);
-  return { kind: 'ended', status: programEnd(status, child.signalCode).status, output, errors };
+  return {
+    kind: 'ended',
+    exitCode: programEnd(status, child.signalCode).status,
+    output,
+    errors,
+  };
 }

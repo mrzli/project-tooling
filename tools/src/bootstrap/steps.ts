@@ -73,10 +73,8 @@ export interface InheritedEndEnded extends InheritedEndBase {
 
 // The program could not be started, for the reason in problem, and ends
 // with status.
-export interface InheritedEndNotStarted extends InheritedEndBase {
+export interface InheritedEndNotStarted extends InheritedEndBase, NotStarted {
   readonly kind: 'not-started';
-  readonly status: number;
-  readonly problem: string;
 }
 
 // How a program that ran with the terminal's input and output, or with its
@@ -93,7 +91,7 @@ export interface CapturedEndBase {
 // The program ended with the exit code, and wrote the output and the errors.
 export interface CapturedEndEnded extends CapturedEndBase {
   readonly kind: 'ended';
-  readonly status: number;
+  readonly exitCode: number;
   readonly output: string;
   readonly errors: string;
 }

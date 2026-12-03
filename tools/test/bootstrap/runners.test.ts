@@ -30,19 +30,19 @@ const missingProblem =
 
 describe('runners', () => {
   describe('runCaptured()', () => {
-    it('gives the output, the errors and the status', async () => {
+    it('gives the output, the errors and the exit code', async () => {
       const end = await runCaptured(shell('echo out; echo err >&2; exit 3'), environment);
-      expect(end).toEqual({ kind: 'ended', status: 3, output: 'out\n', errors: 'err\n' });
+      expect(end).toEqual({ kind: 'ended', exitCode: 3, output: 'out\n', errors: 'err\n' });
     });
 
     it('gives the program no input', async () => {
       const end = await runCaptured(shell('cat'), environment);
-      expect(end).toEqual({ kind: 'ended', status: 0, output: '', errors: '' });
+      expect(end).toEqual({ kind: 'ended', exitCode: 0, output: '', errors: '' });
     });
 
     it('gives 128 plus the number of the signal that ended the program', async () => {
       const end = await runCaptured(shell('kill -TERM $$'), environment);
-      expect(end).toMatchObject({ kind: 'ended', status: 143 });
+      expect(end).toMatchObject({ kind: 'ended', exitCode: 143 });
     });
 
     it('gives status 127 and the problem for a program that is not found', async () => {
@@ -59,7 +59,7 @@ describe('runners', () => {
       const end = await runPiped(shell('cat; echo done >&2'), environment, 'hello\nthere');
       expect(end).toEqual({
         kind: 'ended',
-        status: 0,
+        exitCode: 0,
         output: 'hello\nthere',
         errors: 'done\n',
       });
