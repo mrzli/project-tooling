@@ -61,6 +61,8 @@ interface World {
   readonly failing?: readonly string[];
   // A path whose writing throws.
   readonly throwing?: string;
+  // Whether the owner folder lacks the library cli, so that linking fails.
+  readonly withoutLibrary?: boolean;
   // The files committed on the main branch of /p/proj, by path relative to
   // it, when they differ from its checkout's.
   readonly committed?: Readonly<Record<string, string>>;
@@ -142,9 +144,13 @@ function worldOf(world: World = {}) {
         ? Promise.reject(new Error(`no ${object}`))
         : Promise.resolve(new TextEncoder().encode(content));
     },
-    // The owner folder holds the library cli, and no links are made yet.
+    // The owner folder holds the library cli, unless the world says
+    // otherwise, and no links are made yet.
     link: {
-      pathExists: (path) => Promise.resolve(path === '/owner' || path === '/owner/cli'),
+      pathExists: (path) =>
+        Promise.resolve(
+          path === '/owner' || (path === '/owner/cli' && world.withoutLibrary !== true),
+        ),
       readLink: () => Promise.resolve(undefined),
       listFolder: () => Promise.resolve(undefined),
       replaceLink: (path, target) => {
@@ -478,6 +484,18 @@ describe('run-sync', () => {
         );
       });
     }
+
+    it('keeps the worktree and runs neither bun install nor verify when linking the libraries fails', async () => {
+      const world = worldOf({ files: DRIFTED, withoutLibrary: true });
+      expect(await runSync(places, sync, world.effects)).toBe(1);
+      expect(world.files.get(`${WORKTREE}/bin/dev`)).toBe('dev');
+      expect(world.steps.join('\n')).not.toContain('git worktree remove');
+      expect(world.steps.join('\n')).not.toContain('install');
+      expect(world.steps.join('\n')).not.toContain('bin/dev verify');
+      expect(world.shown).toContain(
+        `err:   proj: could not link the libraries: the library cli is missing in /owner. The synced files stay uncommitted in the worktree ${WORKTREE}, on the branch sync-project-tooling-0123456. Clearing the temporary folder loses its files; git worktree prune in /p/proj then removes the stale worktree entry.`,
+      );
+    });
 
     it('runs no verify when bun install fails', async () => {
       const world = worldOf({ files: DRIFTED, failing: ['bun install'] });

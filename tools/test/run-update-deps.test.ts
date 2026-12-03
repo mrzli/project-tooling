@@ -43,6 +43,8 @@ interface World {
   readonly stdout?: Readonly<Record<string, string>>;
   // Paths that are missing.
   readonly missing?: readonly string[];
+  // Whether the owner folder lacks the library cli, so that linking fails.
+  readonly withoutLibrary?: boolean;
 }
 
 function worldOf(world: World) {
@@ -103,9 +105,13 @@ function worldOf(world: World) {
     makeTemporaryFolder: (prefix) => Promise.resolve(`/tmp/${prefix}1`),
     listFiles: (folder) => Promise.resolve(below(folder)),
     pathKind: () => Promise.resolve('missing'),
-    // The owner folder holds the library cli, and no links are made yet.
+    // The owner folder holds the library cli, unless the world says
+    // otherwise, and no links are made yet.
     link: {
-      pathExists: (path) => Promise.resolve(path === '/owner' || path === '/owner/cli'),
+      pathExists: (path) =>
+        Promise.resolve(
+          path === '/owner' || (path === '/owner/cli' && world.withoutLibrary !== true),
+        ),
       readLink: () => Promise.resolve(undefined),
       listFolder: () => Promise.resolve(undefined),
       replaceLink: (path, target) => {
@@ -223,6 +229,18 @@ describe('run-update-deps', () => {
       expect(await runUpdateDeps(places, { only: ['other'], check: false }, world.effects)).toBe(2);
       expect(world.files.get('/repo/template/tools/package.json')).toBe(packageText);
       expect(world.steps.join('\n')).not.toContain('git commit');
+    });
+
+    it('leaves the template as it is and runs no install when linking the libraries fails', async () => {
+      const world = worldOf({ newest: '1.1.0', withoutLibrary: true });
+      expect(await runUpdateDeps(places, { only: undefined, check: false }, world.effects)).toBe(1);
+      expect(world.files.get('/repo/template/tools/package.json')).toBe(packageText);
+      expect(world.files.get('/repo/template/tools/bun.lock')).toBe(lockText);
+      expect(world.steps.join('\n')).not.toContain('bun install --lockfile-only');
+      expect(world.steps.join('\n')).not.toContain('git commit');
+      expect(world.shown.join('\n')).toContain(
+        'Could not link the libraries: the library cli is missing in /owner',
+      );
     });
 
     it('writes the package.json and the lockfile with the placeholder, commits them, and syncs', async () => {
