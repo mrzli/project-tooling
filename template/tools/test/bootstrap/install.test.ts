@@ -65,6 +65,9 @@ function world(setup: WorldSetup = {}) {
       Promise.resolve(paths.has(path) || files.has(path) || links.has(path) || folders.has(path)),
     readLink: (path) => Promise.resolve(links.get(path)),
     replaceLink: (path, target) => {
+      if (paths.has(path) || folders.has(path) || files.has(path)) {
+        return Promise.reject(new Error(`${path} is not a symbolic link`));
+      }
       links.set(path, target);
       for (let folder = dirname(path); folder !== '/'; folder = dirname(folder)) {
         folders.add(folder);
