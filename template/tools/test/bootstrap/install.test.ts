@@ -240,7 +240,7 @@ describe('install', () => {
     });
 
     it('fails for a linked name that is not the folder of a library', async () => {
-      const bad = JSON.stringify({ dependencies: { x: 'link:.links/mrzli-jslib/../other' } });
+      const bad = JSON.stringify({ dependencies: { other: 'link:.links/mrzli-jslib/../other' } });
       const lab = world({ files: { [join(tools, 'package.json')]: bad } });
       expect(problemOf(await ensureToolPackages(tools, owner, bun, lab.effects))).toBe(
         'package.json links "../other", which is not the folder of a library',
