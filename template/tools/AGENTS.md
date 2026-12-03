@@ -93,11 +93,10 @@ checks this.
   signals and the exit event, and ending the process. It passes them down in
   `runDev`'s input: the main checkout, found through Git, as `mainCheckout`,
   and the owner folder derived from it as `ownerFolder`, the temporary
-  folder as `temporaryFolder`, the processor
-  count as `processors`, the clock and the channel as `now` and
-  `sendToParent`, the signals and the exit event as `events`, and ending the
-  process as `exit`. `ignoringInterrupts` from `bootstrap` takes
-  `input.events`.
+  folder as `temporaryFolder`, the processor count as `processors`, the
+  clock and the channel as `now` and `sendToParent`, the signals and the
+  exit event as `events`, and ending the process as `exit`.
+  `ignoringInterrupts` from `bootstrap` takes `input.events`.
 - `runDev` builds the project's effects, such as running programs. Policy is
   pure: it takes values and returns values, and receives its effects as
   functions.
@@ -105,15 +104,16 @@ checks this.
   missing program gives a problem and status 127 instead of a thrown error.
   `runInherited` uses the terminal's input and output and gives
   `InheritedEnd`. `runCaptured(step, environment)` and
-  `runPiped(step, environment, input)` give `CapturedEnd`: the status, the
-  output and the errors, or the problem of a program that could not start.
+  `runPiped(step, environment, input)` give `CapturedEnd`: the exit code,
+  the output and the errors, or the problem of a program that could not start.
   `runToFile(step, environment, file)` writes the output and the errors to
   the file, which it replaces, with the problem there when the program could
-  not start, and gives `InheritedEnd`. `startProgram` is the base for other
-  needs.
+  not start, and gives `InheritedEnd`. It throws when it cannot open the
+  file. `startProgram` is the base for other needs.
 - `parseWorktreeList` from `bootstrap` parses the output of
-  `git worktree list --porcelain` into `Worktree`s, the main worktree first.
-  The project runs Git itself.
+  `git worktree list --porcelain -z` into `Worktree`s, the main worktree
+  first. The project runs Git itself, with `--porcelain -z`, so that a path
+  or a lock reason with a newline parses and a lock reason is not quoted.
 - Import modules without `.ts` extensions. Oxlint checks this.
 - When the project runs Oxlint or oxfmt from its root, leave `tools/` out of
   those runs. The owned `.oxlintrc.json` is type-aware, and an Oxlint run from

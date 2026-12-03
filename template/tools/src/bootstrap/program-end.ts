@@ -2,7 +2,15 @@
 import { constants } from 'node:os';
 
 import { ensureNever } from './never';
-import type { InheritedEnd, NotStarted, ProgramEnd, StartFailure, Step } from './steps';
+import type {
+  CapturedEndNotStarted,
+  InheritedEnd,
+  InheritedEndNotStarted,
+  NotStarted,
+  ProgramEnd,
+  StartFailure,
+  Step,
+} from './steps';
 
 // How a program that ran ended, from the status and the signal that Bun
 // reports for it. Pure, and shared by the start-up's effects and the
@@ -87,4 +95,9 @@ export function couldNotStart(step: Step, failure: StartFailure): NotStarted {
       return ensureNever(failure);
     }
   }
+}
+
+// The end that a runner gives for a program that could not be started.
+export function notStartedEnd(end: NotStarted): InheritedEndNotStarted & CapturedEndNotStarted {
+  return { kind: 'not-started', status: end.status, problem: end.problem };
 }
