@@ -68,9 +68,9 @@ export async function ensureToolPackages(
     const missing = lockfile === undefined ? 'bun.lock' : 'package.json';
     return { kind: 'failed', problem: `${missing} is missing in ${toolsFolder}` };
   }
-  const linkProblem = await linkManifestLibraries(toolsFolder, manifest, ownerFolder, effects);
-  if (linkProblem !== undefined) {
-    return { kind: 'failed', problem: linkProblem };
+  const linked = await linkManifestLibraries(toolsFolder, manifest, ownerFolder, effects);
+  if (linked.kind === 'problem') {
+    return { kind: 'failed', problem: linked.problem };
   }
   const wanted = installStamp(toolsFolder, lockfile, manifest);
   const stampPath = join(toolsFolder, installStampFile);

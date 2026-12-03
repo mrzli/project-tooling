@@ -155,6 +155,29 @@ export interface LinkPlanActions extends LinkPlanBase {
 
 export type LinkPlan = LinkPlanProblem | LinkPlanActions;
 
+export const LINK_RESULT_KINDS = ['problem', 'linked'] as const;
+export type LinkResultKind = (typeof LINK_RESULT_KINDS)[number];
+
+export interface LinkResultBase {
+  readonly kind: LinkResultKind;
+}
+
+// Nothing was changed, for the reason in problem.
+export interface LinkResultProblem extends LinkResultBase {
+  readonly kind: 'problem';
+  readonly problem: string;
+}
+
+// The links are as package.json wants them, after the actions, which were
+// done in order and may be none.
+export interface LinkResultLinked extends LinkResultBase {
+  readonly kind: 'linked';
+  readonly actions: readonly LinkAction[];
+}
+
+// How linkLibraries and linkManifestLibraries ended.
+export type LinkResult = LinkResultProblem | LinkResultLinked;
+
 // The names of the libraries that the manifest links through the folder of links,
 // or why it cannot be read.
 export function linkedLibraries(manifest: string): readonly string[] | string {
@@ -290,36 +313,36 @@ function folderProblem(folderPath: string, folder: FolderSeen): string | undefin
 }
 
 // Links the libraries as planLinks says, after seeing what is there through
-// the effects, and returns the problem when the plan is one. It changes
-// nothing then.
+// the effects, and returns the actions it did, or the problem when the plan is
+// one. It changes nothing then.
 export async function linkLibraries(
   toolsFolder: string,
   libraries: readonly string[],
   ownerFolder: string,
   effects: LinkEffects,
-): Promise<string | undefined> {
+): Promise<LinkResult> {
   const seen = await seeLinks(toolsFolder, libraries, ownerFolder, effects);
   const plan = planLinks(toolsFolder, libraries, ownerFolder, seen);
   if (plan.kind === 'problem') {
-    return plan.problem;
+    return { kind: 'problem', problem: plan.problem };
   }
   for (const action of plan.actions) {
     await applyAction(action, effects);
   }
-  return undefined;
+  return { kind: 'linked', actions: plan.actions };
 }
 
 // Reads a package.json's text, finds the libraries it links and links them, as
-// linkLibraries does. Returns the problem, or undefined when it is done.
+// linkLibraries does, and returns what linkLibraries returns.
 export async function linkManifestLibraries(
   toolsFolder: string,
   manifest: string,
   ownerFolder: string,
   effects: LinkEffects,
-): Promise<string | undefined> {
+): Promise<LinkResult> {
   const libraries = linkedLibraries(manifest);
   return typeof libraries === 'string'
-    ? `${join(toolsFolder, 'package.json')} ${libraries}`
+    ? { kind: 'problem', problem: `${join(toolsFolder, 'package.json')} ${libraries}` }
     : linkLibraries(toolsFolder, libraries, ownerFolder, effects);
 }
 

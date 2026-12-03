@@ -14,7 +14,7 @@ export {
 export type { Channel, Relay } from './effects';
 export { ensureToolPackages } from './install';
 export { linkManifestLibraries } from './links';
-export type { LinkEffects } from './links';
+export type { LinkAction, LinkEffects, LinkResult } from './links';
 export { ignoringInterrupts } from './interrupts';
 export { isRecord } from './is-record';
 export { ensureNever } from './never';
