@@ -8,20 +8,20 @@ const start = new Date('2026-11-12T10:15:02.113Z');
 describe('log-files', () => {
   describe('logFileName()', () => {
     it('names a log by its start in UTC and the branch', () => {
-      expect(logFileName(start, 'temp-folder', 1)).toBe('2026-11-12T101502113Z-temp-folder.log');
+      expect(logFileName(start, 'temp-folder', 1)).toBe('2026-11-12T101502113Z-01-temp-folder.log');
     });
 
     it('leaves out a missing or empty branch', () => {
-      expect(logFileName(start, undefined, 1)).toBe('2026-11-12T101502113Z.log');
-      expect(logFileName(start, '', 1)).toBe('2026-11-12T101502113Z.log');
+      expect(logFileName(start, undefined, 1)).toBe('2026-11-12T101502113Z-01.log');
+      expect(logFileName(start, '', 1)).toBe('2026-11-12T101502113Z-01.log');
     });
 
-    it('adds the copy number from copy 2', () => {
-      expect(logFileName(start, 'main', 2)).toBe('2026-11-12T101502113Z-2-main.log');
+    it('numbers the copy', () => {
+      expect(logFileName(start, 'main', 2)).toBe('2026-11-12T101502113Z-02-main.log');
     });
 
     it('replaces other characters of the branch with a hyphen', () => {
-      expect(logFileName(start, 'feature/a b', 1)).toBe('2026-11-12T101502113Z-feature-a-b.log');
+      expect(logFileName(start, 'feature/a b', 1)).toBe('2026-11-12T101502113Z-01-feature-a-b.log');
     });
   });
 
@@ -32,6 +32,13 @@ describe('log-files', () => {
 
     it('removes nothing when there are no more than the kept', () => {
       expect(logsToRemove(['a.log', 'b.log'], 2)).toEqual([]);
+    });
+
+    it('keeps the newer copy of runs that started in the same millisecond', () => {
+      for (const branch of [undefined, 'main']) {
+        const names = [3, 1, 2].map((copy) => logFileName(start, branch, copy));
+        expect(logsToRemove(names, 1)).toEqual(names.filter((_, index) => index !== 0));
+      }
     });
 
     it('ignores files that are not logs', () => {
