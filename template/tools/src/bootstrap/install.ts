@@ -1,6 +1,6 @@
 // Copied from mrzli/project-tooling by its sync. Edit it there.
 import { createHash } from 'node:crypto';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import { isRecord } from './is-record';
 import type { Step, StepEnd } from './steps';
@@ -15,11 +15,15 @@ import type { Step, StepEnd } from './steps';
 // removes it too.
 const installStampFile = 'node_modules/.installed-from';
 
-// The link to the owner folder, relative to the tools' folder, through which
-// package.json links the libraries, as link:.links/mrzli-jslib/<name>. It lies
-// inside the tools, so that the same relative path works in the main checkout
-// and in every worktree, however deep it sits. Git ignores it.
-const ownerLinkFile = '.links/mrzli-jslib';
+// The folder of links to the libraries, relative to the tools' folder, through
+// which package.json links them, as link:.links/mrzli-jslib/<name>. It is a
+// real folder that holds one symbolic link per linked library, each to the
+// library's folder in the owner folder, and nothing else. It does not link the
+// whole owner folder, because that holds the libraries, and a walk that follows
+// symbolic links would then never end. It lies inside the tools, so that the
+// same relative path works in the main checkout and in every worktree, however
+// deep it sits. Git ignores it.
+export const linksFolder = '.links/mrzli-jslib';
 
 // The fields of a package.json that list dependencies.
 const dependencyFields = [
@@ -55,12 +59,8 @@ export interface InstalledFailed extends InstalledBase {
 // How ensureToolPackages ended.
 export type Installed = InstalledUnchanged | InstalledInstalled | InstalledFailed;
 
-// What ensureToolPackages uses of the outside world.
-export interface InstallEffects {
-  readonly err: (line: string) => void;
-  // Reads a text file, or returns undefined when it is missing.
-  readonly readText: (path: string) => Promise<string | undefined>;
-  readonly writeText: (path: string, content: string) => Promise<void>;
+// What linkLibraries uses of the outside world.
+export interface LinkEffects {
   // Whether something is at the path, a link counting as itself.
   readonly pathExists: (path: string) => Promise<boolean>;
   // The target of the symbolic link at the path, or undefined when the path
@@ -69,12 +69,27 @@ export interface InstallEffects {
   // Makes the path a symbolic link to the target, with the folders it needs,
   // replacing a symbolic link that is there.
   readonly replaceLink: (path: string, target: string) => Promise<void>;
+  // The names of what a folder holds, or undefined when the path is missing
+  // or is not a folder, a symbolic link to a folder counting as not a folder.
+  readonly listFolder: (path: string) => Promise<readonly string[] | undefined>;
+  // Removes the symbolic link at the path, never anything else.
+  readonly removeLink: (path: string) => Promise<void>;
+  // Removes an empty folder, never anything else.
+  readonly removeEmptyFolder: (path: string) => Promise<void>;
+}
+
+// What ensureToolPackages uses of the outside world.
+export interface InstallEffects extends LinkEffects {
+  readonly err: (line: string) => void;
+  // Reads a text file, or returns undefined when it is missing.
+  readonly readText: (path: string) => Promise<string | undefined>;
+  readonly writeText: (path: string, content: string) => Promise<void>;
   // Runs a step with its standard output on the standard error output, so
   // that the output of the command that follows stays clean.
   readonly runStepToStderr: (step: Step) => Promise<StepEnd>;
 }
 
-// Links the owner folder and installs the tools' packages from the lockfile
+// Links the libraries and installs the tools' packages from the lockfile
 // when they are missing or were installed from another lockfile, manifest or
 // place, with bun, the path of the Bun that runs bin/dev. Says whether it
 // installed them, or what went wrong.
@@ -94,7 +109,11 @@ export async function ensureToolPackages(
   if (typeof libraries === 'string') {
     return { kind: 'failed', problem: `${join(toolsFolder, 'package.json')} ${libraries}` };
   }
-  const linkProblem = await ensureOwnerLink(toolsFolder, ownerFolder, libraries, effects);
+  const notSetUp = await setUpProblem(ownerFolder, libraries, effects);
+  if (notSetUp !== undefined) {
+    return { kind: 'failed', problem: notSetUp };
+  }
+  const linkProblem = await linkLibraries(toolsFolder, libraries, ownerFolder, effects);
   if (linkProblem !== undefined) {
     return { kind: 'failed', problem: linkProblem };
   }
@@ -112,7 +131,7 @@ export async function ensureToolPackages(
   return { kind: 'installed' };
 }
 
-// The names of the libraries that the manifest links through the owner link,
+// The names of the libraries that the manifest links through the folder of links,
 // or why it cannot be read.
 export function linkedLibraries(manifest: string): readonly string[] | string {
   let parsed: unknown;
@@ -124,7 +143,7 @@ export function linkedLibraries(manifest: string): readonly string[] | string {
   if (!isRecord(parsed)) {
     return 'is not an object';
   }
-  const prefix = `link:${ownerLinkFile}/`;
+  const prefix = `link:${linksFolder}/`;
   return dependencyFields.flatMap((field) => {
     const dependencies = parsed[field];
     return isRecord(dependencies)
@@ -149,39 +168,100 @@ export function installStamp(toolsFolder: string, lockfile: string, manifest: st
     .digest('hex');
 }
 
-// Makes the owner link point at the owner folder, after checking that the
-// folder is there and that each linked library is there and set up. A
-// missing, wrong or dangling link is replaced; anything else at its path is
-// left and reported.
-async function ensureOwnerLink(
-  toolsFolder: string,
+// Why a linked library that is in the owner folder is not set up, or
+// undefined when all are. The tools read a library's source, which imports the
+// library's own dependencies, so a library needs its packages installed. A
+// library that is missing, or has no valid name, is left for linkLibraries to
+// report.
+async function setUpProblem(
   ownerFolder: string,
   libraries: readonly string[],
-  effects: InstallEffects,
+  effects: LinkEffects,
+): Promise<string | undefined> {
+  for (const library of libraries) {
+    if (!isLibraryName(library)) {
+      continue;
+    }
+    const libraryFolder = join(ownerFolder, library);
+    if (
+      (await effects.pathExists(libraryFolder)) &&
+      !(await effects.pathExists(join(libraryFolder, 'node_modules')))
+    ) {
+      return `the library ${library} in ${libraryFolder} is not set up (it has no node_modules): set it up with ${join(ownerFolder, '.meta/bin/dev')} libs setup --only ${library}`;
+    }
+  }
+  return undefined;
+}
+
+// Whether a name from a manifest is one folder in the owner folder.
+function isLibraryName(name: string): boolean {
+  return name !== '' && name !== '.' && name !== '..' && !name.includes('/');
+}
+
+// Makes linksFolder in the tools' folder a real folder that holds one symbolic
+// link to each of the libraries, each to the library's folder in the owner
+// folder, and nothing else, after checking that the owner folder and each
+// library are there. An old link at linksFolder, such as one to the whole
+// owner folder, is replaced by the folder. A missing or wrong link in the
+// folder is made right, and a link to a library that is no longer linked is
+// removed. No library gets no folder. It changes nothing, and returns the
+// problem, when the path is neither a folder nor a symbolic link or the folder
+// holds anything other than symbolic links.
+export async function linkLibraries(
+  toolsFolder: string,
+  libraries: readonly string[],
+  ownerFolder: string,
+  effects: LinkEffects,
 ): Promise<string | undefined> {
   if (!(await effects.pathExists(ownerFolder))) {
     return `the folder of the mrzli-jslib libraries, ${ownerFolder}, is missing`;
   }
-  for (const library of libraries) {
-    const libraryFolder = join(ownerFolder, library);
-    if (!(await effects.pathExists(libraryFolder))) {
+  const wanted = [...new Set(libraries)].toSorted();
+  for (const library of wanted) {
+    if (!isLibraryName(library)) {
+      return `package.json links "${library}", which is not the folder of a library`;
+    }
+    if (!(await effects.pathExists(join(ownerFolder, library)))) {
       return `the library ${library} is missing in ${ownerFolder}`;
     }
-    // The tools read a library's source, which imports the library's own
-    // dependencies, so the library needs its packages installed.
-    if (!(await effects.pathExists(join(libraryFolder, 'node_modules')))) {
-      return `the library ${library} in ${libraryFolder} is not set up (it has no node_modules): set it up with ${join(ownerFolder, '.meta/bin/dev')} libs setup --only ${library}`;
+  }
+  const folderPath = join(toolsFolder, linksFolder);
+  const oldLink = await effects.readLink(folderPath);
+  const entries = oldLink === undefined ? await effects.listFolder(folderPath) : undefined;
+  if (oldLink === undefined && entries === undefined && (await effects.pathExists(folderPath))) {
+    return `${folderPath} is neither a symbolic link nor a folder; remove it, so that it can hold the links to the libraries`;
+  }
+  const present = new Map<string, string>();
+  for (const entry of entries ?? []) {
+    const target = await effects.readLink(join(folderPath, entry));
+    if (target === undefined) {
+      return `${join(folderPath, entry)} is not a symbolic link; the folder ${folderPath} may hold only the links to the libraries, so move it away`;
+    }
+    present.set(entry, target);
+  }
+  if (oldLink !== undefined) {
+    await effects.removeLink(folderPath);
+  }
+  for (const entry of present.keys()) {
+    if (!wanted.includes(entry)) {
+      await effects.removeLink(join(folderPath, entry));
     }
   }
-  const linkPath = join(toolsFolder, ownerLinkFile);
-  const target = await effects.readLink(linkPath);
-  if (target === ownerFolder) {
-    return undefined;
+  for (const library of wanted) {
+    const target = join(ownerFolder, library);
+    if (present.get(library) !== target) {
+      await effects.replaceLink(join(folderPath, library), target);
+    }
   }
-  if (target === undefined && (await effects.pathExists(linkPath))) {
-    return `${linkPath} is not a symbolic link; remove it, so that it can link ${ownerFolder}`;
+  if (wanted.length === 0) {
+    if (entries !== undefined) {
+      await effects.removeEmptyFolder(folderPath);
+    }
+    const linksParent = dirname(folderPath);
+    if ((await effects.listFolder(linksParent))?.length === 0) {
+      await effects.removeEmptyFolder(linksParent);
+    }
   }
-  await effects.replaceLink(linkPath, ownerFolder);
   return undefined;
 }
 

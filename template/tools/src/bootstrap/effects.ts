@@ -1,8 +1,20 @@
 // Copied from mrzli/project-tooling by its sync. Edit it there.
-import { lstat, mkdir, readFile, readlink, rm, stat, symlink, writeFile } from 'node:fs/promises';
+import {
+  lstat,
+  mkdir,
+  readdir,
+  readFile,
+  readlink,
+  rm,
+  rmdir,
+  stat,
+  symlink,
+  unlink,
+  writeFile,
+} from 'node:fs/promises';
 import { dirname, isAbsolute } from 'node:path';
 
-import type { InstallEffects } from './install';
+import type { InstallEffects, LinkEffects } from './install';
 import { couldNotStart, type EndSignal, programEnd } from './program-end';
 import type { Environment, InheritedEnd, NotStarted, StartFailure, Step, StepEnd } from './steps';
 
@@ -20,12 +32,20 @@ export function installEffects(
     err,
     readText,
     writeText: (path, content) => writeFile(path, content),
-    pathExists,
-    readLink,
-    replaceLink,
+    ...linkEffects,
     runStepToStderr: (step) => runStepToStderr(step, environment),
   };
 }
+
+// The real effects of linkLibraries.
+export const linkEffects: LinkEffects = {
+  pathExists,
+  readLink,
+  replaceLink,
+  listFolder,
+  removeLink,
+  removeEmptyFolder,
+};
 
 export const START_KINDS = ['started', 'not-started'] as const;
 export type StartKind = (typeof START_KINDS)[number];
@@ -235,6 +255,32 @@ async function replaceLink(path: string, target: string): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
   await rm(path, { force: true });
   await symlink(target, path);
+}
+
+// The names of what a folder holds, or undefined when the path is missing or
+// is not a folder, a symbolic link to a folder counting as not a folder.
+async function listFolder(path: string): Promise<readonly string[] | undefined> {
+  try {
+    return (await lstat(path)).isDirectory() ? await readdir(path) : undefined;
+  } catch (error) {
+    if (hasCode(error, 'ENOENT') || hasCode(error, 'ENOTDIR')) {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
+// Removes the symbolic link at the path, and throws for anything else there.
+async function removeLink(path: string): Promise<void> {
+  if (!(await lstat(path)).isSymbolicLink()) {
+    throw new Error(`${path} is not a symbolic link`);
+  }
+  await unlink(path);
+}
+
+// Removes an empty folder, and throws for anything else there.
+async function removeEmptyFolder(path: string): Promise<void> {
+  await rmdir(path);
 }
 
 // Runs the step in environment, with its standard output on the terminal's

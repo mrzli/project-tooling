@@ -31,9 +31,13 @@ Everything else is the project's own, such as `package.json`'s `name` and
    main checkout, found through Git's common folder, so a worktree finds it
    too.
 3. Except for the shell's completion, `src/bootstrap/` checks the install. It
-   makes `.links/mrzli-jslib` a link to the owner folder, after checking that
-   each library linked as `link:.links/mrzli-jslib/<name>` exists and is set
-   up. Then it runs `bun install --frozen-lockfile` when the packages are
+   makes `.links/mrzli-jslib` a real folder that holds one symbolic link to
+   each library linked as `link:.links/mrzli-jslib/<name>`, each to
+   `<owner folder>/<name>`, and nothing else, after checking that each of
+   those libraries exists and is set up. An old link at that path to the
+   whole owner folder is replaced by the folder. The check deletes nothing
+   but symbolic links, and reports a problem when the folder holds anything
+   else. A package that links no library gets no folder. Then it runs `bun install --frozen-lockfile` when the packages are
    missing or came from another lockfile, manifest or checkout.
 4. After an install, `src/dev.ts` runs the same words again in a new process,
    because Bun does not always find packages installed after it started. The
@@ -102,7 +106,9 @@ checks this.
 - Pin dependencies exactly. `bunfig.toml` adds exact versions and admits only
   versions at least three days old. Commit `bun.lock`.
 - Link a `@mrzli-jslib/*` library as
-  `"@mrzli-jslib/<name>": "link:.links/mrzli-jslib/<name>"`.
+  `"@mrzli-jslib/<name>": "link:.links/mrzli-jslib/<name>"`. Never link the
+  whole owner folder, because it holds the libraries, and a walk that follows
+  symbolic links would never end.
 - `bun test` needs `--conditions=@mrzli-jslib/source`, as the `test` script
   passes it.
 
