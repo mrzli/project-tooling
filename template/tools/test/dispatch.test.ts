@@ -50,8 +50,8 @@ describe('dispatch', () => {
 
     it('runs a listed command as a logged run outside one', async () => {
       const project = await mkdtemp(join(tmpdir(), 'dispatch-'));
-      Bun.spawnSync(['git', 'init', '--quiet'], { cwd: project });
       try {
+        expect(Bun.spawnSync(['git', 'init', '--quiet'], { cwd: project }).exitCode).toBe(0);
         const { input, errLines } = fakeInput(['verify'], {
           projectFolder: project,
           environment: { PATH: Bun.env['PATH'] },
