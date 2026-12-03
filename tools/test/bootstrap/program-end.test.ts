@@ -3,6 +3,7 @@ import { describe, expect, it } from 'bun:test';
 
 import {
   couldNotStart,
+  endedEnd,
   exitCodeOf,
   programEnd,
   signalExitCode,
@@ -48,6 +49,28 @@ describe('program-end', () => {
     });
   });
 
+  describe('endedEnd()', () => {
+    it('gives the exit code and no problem for status 0', () => {
+      expect(endedEnd(0, noSignal)).toEqual({ kind: 'ended', exitCode: 0, problem: undefined });
+    });
+
+    it('gives the exit code and its problem for another status', () => {
+      expect(endedEnd(2, noSignal)).toEqual({
+        kind: 'ended',
+        exitCode: 2,
+        problem: 'exit status 2',
+      });
+    });
+
+    it("gives 128 plus the signal's number and the signal's name", () => {
+      expect(endedEnd(0, 'SIGTERM')).toEqual({
+        kind: 'ended',
+        exitCode: 143,
+        problem: 'ended by SIGTERM',
+      });
+    });
+  });
+
   describe('signalExitCode()', () => {
     it('gives 128 plus the number of a signal given by its name', () => {
       expect(signalExitCode('SIGTERM')).toBe(143);
@@ -61,7 +84,8 @@ describe('program-end', () => {
   describe('exitCodeOf()', () => {
     it('returns the exit code of a program that ended, without reporting', () => {
       const reported: string[] = [];
-      const actual = exitCodeOf({ kind: 'ended', exitCode: 3 }, (problem) => {
+      const ended = { kind: 'ended', exitCode: 3, problem: 'exit status 3' } as const;
+      const actual = exitCodeOf(ended, (problem) => {
         reported.push(problem);
       });
       expect(actual).toBe(3);

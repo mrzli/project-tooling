@@ -5,6 +5,7 @@ import { ensureNever } from './never';
 import type {
   CapturedEndNotStarted,
   InheritedEnd,
+  InheritedEndEnded,
   InheritedEndNotStarted,
   NotStarted,
   ProgramEnd,
@@ -95,6 +96,13 @@ export function couldNotStart(step: Step, failure: StartFailure): NotStarted {
       return ensureNever(failure);
     }
   }
+}
+
+// The end that a runner gives for a program that ran and ended with status,
+// or ended by signal: its exit code, and its problem as programEnd words it.
+export function endedEnd(status: number, signal: EndSignal): InheritedEndEnded {
+  const end = programEnd(status, signal);
+  return { kind: 'ended', exitCode: end.status, problem: end.problem };
 }
 
 // The end that a runner gives for a program that could not be started.

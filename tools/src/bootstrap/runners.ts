@@ -2,7 +2,7 @@
 import { closeSync, openSync, writeSync } from 'node:fs';
 
 import { startProgram } from './effects';
-import { notStartedEnd, programEnd } from './program-end';
+import { endedEnd, notStartedEnd } from './program-end';
 import type { CapturedEnd, Environment, InheritedEnd, Step } from './steps';
 
 // Runners for the project's programs, built on startProgram. A program that is
@@ -45,8 +45,7 @@ export async function runToFile(
       return notStartedEnd(start.end);
     }
     const { child } = start;
-    const status = await child.exited;
-    return { kind: 'ended', exitCode: programEnd(status, child.signalCode).status };
+    return endedEnd(await child.exited, child.signalCode);
   } finally {
     closeSync(output);
   }
@@ -67,10 +66,5 @@ async function runWithInput(
     new Response(child.stderr).text(),
     child.exited,
   ]);
-  return {
-    kind: 'ended',
-    exitCode: programEnd(status, child.signalCode).status,
-    output,
-    errors,
-  };
+  return { ...endedEnd(status, child.signalCode), output, errors };
 }

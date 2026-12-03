@@ -106,6 +106,9 @@ checks this.
   `InheritedEnd`. `runCaptured(step, environment)` and
   `runPiped(step, environment, input)` give `CapturedEnd`: the exit code,
   the output and the errors, or the problem of a program that could not start.
+  The ended form of both ends also holds the program's problem, such as
+  `exit status 2` or `ended by SIGTERM`, or undefined when it succeeded, so
+  report that rather than wording the exit code again.
   `runToFile(step, environment, file)` writes the output and the errors to
   the file, which it replaces, with the problem there when the program could
   not start, and gives `InheritedEnd`. It throws when it cannot open the

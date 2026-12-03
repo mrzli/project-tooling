@@ -133,7 +133,7 @@ describe('effects', () => {
         messages.push(message);
       });
       expect({ end, messages }).toEqual({
-        end: { kind: 'ended', exitCode: 0 },
+        end: { kind: 'ended', exitCode: 0, problem: undefined },
         messages: [{ text: 'hello' }],
       });
     });
@@ -141,7 +141,16 @@ describe('effects', () => {
     it('gives a program no channel without a relay', async () => {
       const probe = 'process.exit(process.send === undefined ? 3 : 4);';
       const end = await runInherited(stepOf([process.execPath, '-e', probe]), {}, undefined);
-      expect(end).toEqual({ kind: 'ended', exitCode: 3 });
+      expect(end).toEqual({ kind: 'ended', exitCode: 3, problem: 'exit status 3' });
+    });
+
+    it('gives the name of the signal that ended the program', async () => {
+      const end = await runInherited(
+        stepOf(['sh', '-c', 'kill -TERM $$']),
+        { PATH: '/usr/bin:/bin' },
+        undefined,
+      );
+      expect(end).toEqual({ kind: 'ended', exitCode: 143, problem: 'ended by SIGTERM' });
     });
   });
 
