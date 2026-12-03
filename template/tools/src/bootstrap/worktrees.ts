@@ -23,8 +23,9 @@ export function parseWorktreeList(listing: string): readonly Worktree[] {
     .filter((block) => block.trim() !== '')
     .map((block) => {
       const lines = block.split('\n');
-      const value = (key: string): string | undefined =>
-        lines.find((line) => line.startsWith(`${key} `))?.slice(key.length + 1);
+      function value(key: string): string | undefined {
+        return lines.find((line) => line.startsWith(`${key} `))?.slice(key.length + 1);
+      }
       const lock = lines.find((line) => line === 'locked' || line.startsWith('locked '));
       return {
         path: value('worktree') ?? '',
