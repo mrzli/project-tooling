@@ -15,7 +15,7 @@ import { dirname, isAbsolute } from 'node:path';
 
 import type { InstallEffects } from './install';
 import type { LinkEffects } from './links';
-import { couldNotStart, type EndSignal, notStartedEnd, programEnd } from './program-end';
+import { couldNotStart, type EndSignal, endedEnd, notStartedEnd, programEnd } from './program-end';
 import type { Environment, InheritedEnd, NotStarted, StartFailure, Step, StepEnd } from './steps';
 
 // The real effects of the start-up. They use no packages of the tools' own, so
@@ -176,8 +176,7 @@ export async function runInherited(
     return notStartedEnd(start.end);
   }
   const { child } = start;
-  const status = await child.exited;
-  return { kind: 'ended', exitCode: programEnd(status, child.signalCode).status };
+  return endedEnd(await child.exited, child.signalCode);
 }
 
 // Why the step's program can't be started, or undefined when it is there to

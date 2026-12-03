@@ -65,10 +65,13 @@ export interface InheritedEndBase {
 }
 
 // The program ran with the terminal's output, so it has shown its own
-// problems, and ended with the exit code.
+// problems, and ended with the exit code. problem says how it went wrong, as
+// programEnd words it, such as "exit status 2" or "ended by SIGTERM", or is
+// undefined when it succeeded.
 export interface InheritedEndEnded extends InheritedEndBase {
   readonly kind: 'ended';
   readonly exitCode: number;
+  readonly problem: string | undefined;
 }
 
 // The program could not be started, for the reason in problem, and ends
@@ -89,9 +92,12 @@ export interface CapturedEndBase {
 }
 
 // The program ended with the exit code, and wrote the output and the errors.
+// problem says how it went wrong, as programEnd words it, such as
+// "exit status 2" or "ended by SIGTERM", or is undefined when it succeeded.
 export interface CapturedEndEnded extends CapturedEndBase {
   readonly kind: 'ended';
   readonly exitCode: number;
+  readonly problem: string | undefined;
   readonly output: string;
   readonly errors: string;
 }
