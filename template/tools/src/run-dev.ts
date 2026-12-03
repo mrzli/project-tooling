@@ -14,10 +14,10 @@ import { runSteps, type StepEffects, verifySteps } from './verify';
 type Given = Values<typeof devProgram>['subcommand'];
 
 // The names of the logged commands, as text.
-const logged: readonly string[] = loggedCommands;
+const loggedNames: readonly string[] = loggedCommands;
 
 // What the commands use of the outside world.
-type DevEffects = DevOutput & StepEffects;
+export type DevEffects = DevOutput & StepEffects;
 
 // Reads the words and runs the command they name, or answers the completion,
 // shows the help or reports a usage error (exit code 2). Returns the exit
@@ -42,7 +42,7 @@ export async function runDev(input: DevInput): Promise<number> {
       return result.exitCode;
     }
     case 'parsed': {
-      return runParsed(result.values.subcommand, input, effects);
+      return runParsed(result.values.subcommand, loggedNames, input, effects);
     }
     default: {
       return ensureNever(result);
@@ -50,9 +50,14 @@ export async function runDev(input: DevInput): Promise<number> {
   }
 }
 
-// Runs a logged command, outside a logged run, as one, and any other command
-// itself.
-function runParsed(given: Given, input: DevInput, effects: DevEffects): Promise<number> {
+// Runs a command of the names in logged, outside a logged run, as a logged
+// run, and any other command itself.
+export function runParsed(
+  given: Given,
+  logged: readonly string[],
+  input: DevInput,
+  effects: DevEffects,
+): Promise<number> {
   if (logged.includes(given.name) && !isLoggedRun(input.environment)) {
     const full = 'full' in given.options && given.options.full === true;
     return runLogged({ command: given.name, full }, input);
