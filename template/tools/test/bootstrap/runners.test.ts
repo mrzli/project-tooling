@@ -23,7 +23,7 @@ function shell(script: string): Step {
   return { name: 'probe', cwd: folder, argv: ['sh', '-c', script] };
 }
 
-const environment = { PATH: process.env['PATH'] };
+const environment = { PATH: '/usr/bin:/bin' };
 const missing: Step = { name: 'probe', cwd: folder, argv: ['no-such-program-x1'] };
 const missingProblem =
   'could not start no-such-program-x1 for probe: no-such-program-x1 was not found or is not executable';
