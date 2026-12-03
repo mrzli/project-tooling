@@ -5,6 +5,16 @@
 // The lines of the end of a failed run's standard error that its report shows.
 export const failureTailLines = 20;
 
+// The end of a text that comes in chunks, with the next chunk added: its last
+// count lines and the partial line after them, untrimmed, so that a later
+// chunk continues them.
+export function keepEnd(kept: string, chunk: string, count: number): string {
+  return (kept + chunk)
+    .split('\n')
+    .slice(-(count + 1))
+    .join('\n');
+}
+
 // The text's last lines, at most count, without the empty lines at its end.
 export function tail(text: string, count: number): string {
   return text.trimEnd().split('\n').slice(-count).join('\n');
