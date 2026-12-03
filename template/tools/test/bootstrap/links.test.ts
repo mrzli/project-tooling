@@ -27,7 +27,7 @@ const manifest = JSON.stringify({
 function seenOf(overrides: Partial<LinksSeen> = {}): LinksSeen {
   return {
     ownerExists: true,
-    libraries: ['cli', 'assert'].map((name) => ({ name, exists: true, setUp: true })),
+    libraries: ['cli', 'assert'].map((name) => ({ name, state: 'ready' as const })),
     folder: { kind: 'missing' },
     parentEntries: undefined,
     ...overrides,
@@ -116,7 +116,7 @@ describe('links', () => {
     });
 
     it('is a problem when a library is missing', () => {
-      const libraries = [{ name: 'cli', exists: false, setUp: false }];
+      const libraries = [{ name: 'cli', state: 'missing' as const }];
       expect(actionsOf(['cli'], seenOf({ libraries }))).toBe(
         `the library cli is missing in ${owner}`,
       );
@@ -126,7 +126,7 @@ describe('links', () => {
     });
 
     it('is a problem, with how to set it up, when a library is not set up', () => {
-      const libraries = [{ name: 'cli', exists: true, setUp: false }];
+      const libraries = [{ name: 'cli', state: 'not-set-up' as const }];
       expect(actionsOf(['cli'], seenOf({ libraries }))).toBe(
         `the library cli in ${owner}/cli is not set up (it has no node_modules): set it up with ${owner}/.meta/bin/dev libs setup --only cli`,
       );
