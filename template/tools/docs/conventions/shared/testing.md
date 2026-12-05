@@ -5,6 +5,10 @@ Copied from the mrzli-jslib meta repository by `.meta/bin/dev libs sync`. Edit i
 ## Where tests go
 
 - Vitest runs the tests, through the library's `test` script.
+- Tests that run in Node are type-checked with Node's types, so they may use
+  Node's API, such as `node:vm`, which the source may not. The code style's
+  [where the code runs](code-style.md#where-the-code-runs) says which
+  TypeScript configuration checks which files.
 - Tests are in `test/`, in one folder per kind of test: unit tests in
   `test/unit/`, benchmarks in `test/bench/`, and later kinds such as
   `test/integration/`. Benchmarks need no Vitest project, because Vitest's
