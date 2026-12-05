@@ -86,7 +86,9 @@ checks this.
 - Read `docs/conventions/shared/` before changing code, tests or docs. It is
   written for the libraries. In the tools, Bun's test runner replaces Vitest,
   and tests sit in `test/`, one `<module>.test.ts` per module at the same
-  path as under `src/`, not in `test/unit/`.
+  path as under `src/`, not in `test/unit/`. The tools are one Bun program,
+  checked by one `tsconfig.json` with Bun's types, so the code style's "Where
+  the code runs" does not apply.
 - Only `src/dev.ts` reads process state: the arguments, the environment, the
   working folder, the system's temporary folder, the processor count, the
   script's location, the clock, the channel to a parent `bin/dev`, the stop
