@@ -150,6 +150,58 @@ exports. Oxlint enforces interfaces over type aliases for object shapes with
 `typescript/explicit-function-return-type`, and type-only exports, also
 through `export *`, with `typescript/consistent-type-exports`.
 
+## Where the code runs
+
+Each part of a library is type-checked with the types of the place where it
+runs, and no others. Each part has its own TypeScript configuration:
+
+- `tsconfig.src.json`, the source. A `universal` library's source runs in
+  browsers and on servers, so it has only ES2025's built-ins, and uses neither
+  Node's API, such as `process` or `node:vm`, nor the DOM's. A `react`
+  library's source runs in the browser and has the DOM's types.
+- `tsconfig.node.json`, what runs in Node, with Node's types from
+  `@types/node`: a `universal` library's tests, a `react` library's unit
+  tests and Storybook's `main.ts`, and the `*.config.ts` files beside
+  `package.json`. A test that runs in Node may use Node's API.
+- `tsconfig.component.json`, in a `react` library, the component tests, which
+  run in the browser, with the DOM's types and not Node's.
+- `tsconfig.stories.json`, in a `react` library, the stories and Storybook's
+  `preview.ts`, which run in the browser, with the DOM's types. Storybook's
+  own declarations bring in Node's types too, so this configuration has
+  them, and the stories still use no Node API.
+
+How the configurations are built:
+
+- `tsconfig.base.json` holds the compiler options that every configuration
+  shares, and every configuration that names files extends it. It sets
+  `"types": []`, so that TypeScript adds no installed `@types` package on its
+  own, and `lib` to ES2025 without the DOM. A package's declarations can
+  still bring one in, as Storybook's bring Node's. A configuration whose code
+  runs in Node sets `"types": ["node"]`, which replaces the inherited empty
+  list. A browser configuration keeps the empty list and gets the DOM's types
+  through `lib`, with `"dom"`.
+- In a `react` library, `tsconfig.react.base.json` sets React's JSX for every
+  configuration, and `tsconfig.browser.base.json` adds the DOM's types for
+  the source, the component tests and the stories. A configuration named
+  `*.base.json` is only extended, never checked on its own.
+- Each TypeScript file in the folders that the configurations include is in
+  exactly one of them. The other configurations reference the source's and
+  read the source through its declarations, so TypeScript checks each file
+  once, with the types of the place where it runs. A file outside those
+  folders is not checked, so a new place for code is added to the template's
+  configurations first.
+- `tsconfig.json` names no files and references the configuration of each
+  part. The `typecheck` script runs `tsc --build --force`, which checks every
+  referenced configuration and writes their declarations and build
+  information to `.scratch/temp/tsc/`. Without `--force`, the build mode
+  skips a configuration whose files are older than its build information,
+  which can miss a changed dependency, because Bun installs a package's files
+  with the time they entered its cache. An editor finds a file's
+  configuration through these references, as TypeScript documents for a
+  solution-style `tsconfig.json`. Vitest checks the type tests with
+  `tsc --build` on `tsconfig.node.json`, and the build compiles the source
+  with `tsconfig.src.json`.
+
 ## Names, files and order
 
 - The value a function works on comes first, then what configures it. A
