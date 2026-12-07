@@ -20,7 +20,14 @@ export { ignoringInterrupts } from './interrupts';
 export { isRecord } from './is-record';
 export { ensureNever } from './never';
 export { findCheckout } from './checkout';
-export { couldNotStart, exitCodeOf, programEnd, signalExitCode, signalName } from './program-end';
+export {
+  couldNotStart,
+  endedEnd,
+  exitCodeOf,
+  programEnd,
+  signalExitCode,
+  signalName,
+} from './program-end';
 export type {
   CapturedEnd,
   Environment,
