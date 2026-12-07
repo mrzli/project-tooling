@@ -114,7 +114,9 @@ checks this.
   `runToFile(step, environment, file)` writes the output and the errors to
   the file, which it replaces, with the problem there when the program could
   not start, and gives `InheritedEnd`. It throws when it cannot open the
-  file. `startProgram` is the base for other needs.
+  file. `startProgram` is the base for other needs. A runner built on it
+  makes its ended form with `endedEnd(status, signal)`, from the child's exit
+  status and `signalCode`, rather than by hand.
 - `parseWorktreeList` from `bootstrap` parses the output of
   `git worktree list --porcelain -z` into `Worktree`s, the main worktree
   first. The project runs Git itself, with `--porcelain -z`, so that a path
