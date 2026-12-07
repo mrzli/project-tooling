@@ -14,7 +14,7 @@ export {
 export type { Channel, Relay } from './effects';
 export { runCaptured, runPiped, runToFile } from './runners';
 export { ensureToolPackages } from './install';
-export { linkManifestLibraries } from './links';
+export { libraryLink, linkManifestLibraries, linksFolder } from './links';
 export type { LinkAction, LinkEffects, LinkResult } from './links';
 export { ignoringInterrupts } from './interrupts';
 export { isRecord } from './is-record';

@@ -19,6 +19,15 @@ import { ensureNever } from './never';
 // deep it sits. Git ignores it.
 export const linksFolder = '.links/mrzli-jslib';
 
+// The start of the link form in package.json, which is followed by a library's
+// name: link:<linksFolder>/<name>.
+const linkPrefix = `link:${linksFolder}/`;
+
+// The link form in package.json for a library, as link:.links/mrzli-jslib/<name>.
+export function libraryLink(name: string): string {
+  return `${linkPrefix}${name}`;
+}
+
 // The fields of a package.json that list dependencies.
 const dependencyFields = [
   'dependencies',
@@ -192,13 +201,12 @@ export function linkedLibraries(manifest: string): readonly string[] | string {
   if (!isRecord(parsed)) {
     return 'is not an object';
   }
-  const prefix = `link:${linksFolder}/`;
   return dependencyFields.flatMap((field) => {
     const dependencies = parsed[field];
     return isRecord(dependencies)
       ? Object.values(dependencies)
-          .filter((spec): spec is string => typeof spec === 'string' && spec.startsWith(prefix))
-          .map((spec) => spec.slice(prefix.length))
+          .filter((spec): spec is string => typeof spec === 'string' && spec.startsWith(linkPrefix))
+          .map((spec) => spec.slice(linkPrefix.length))
       : [];
   });
 }

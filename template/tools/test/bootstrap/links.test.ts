@@ -6,6 +6,7 @@ import {
   type LinkAction,
   type LinkEffects,
   type LinksSeen,
+  libraryLink,
   linkedLibraries,
   linkLibraries,
   linkManifestLibraries,
@@ -44,6 +45,19 @@ function setLink(name: string): LinkAction {
 }
 
 describe('links', () => {
+  describe('libraryLink()', () => {
+    it('gives the link form of a library in the folder of links', () => {
+      expect(libraryLink('cli')).toBe('link:.links/mrzli-jslib/cli');
+    });
+
+    it('is read back by linkedLibraries() as the library', () => {
+      const linked = JSON.stringify({
+        dependencies: { '@mrzli-jslib/cli': libraryLink('cli') },
+      });
+      expect(linkedLibraries(linked)).toEqual(['cli']);
+    });
+  });
+
   describe('linkedLibraries()', () => {
     it('lists those the manifest links through the folder of links, in any dependency field', () => {
       expect(linkedLibraries(manifest)).toEqual(['cli']);
