@@ -130,7 +130,7 @@ checks this.
   versions at least three days old. Commit `bun.lock`.
 - Link a `@mrzli-jslib/*` library as
   `"@mrzli-jslib/<name>": "link:.links/mrzli-jslib/<name>"`. The bootstrap
-  exports `linksFolder` and `libraryLink(name)`, which gives that link form,
+  exports `linksFolder` and `libraryLink(name)`, which returns that link form,
   so project code names the folder and the form through them, not by hand or
   by importing `./bootstrap/links`. Never link the whole owner folder, because
   it holds the libraries, and a walk that follows symbolic links would never
