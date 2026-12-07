@@ -24,10 +24,12 @@ export {
   couldNotStart,
   endedEnd,
   exitCodeOf,
+  notStartedEnd,
   programEnd,
   signalExitCode,
   signalName,
 } from './program-end';
+export type { EndSignal } from './program-end';
 export type {
   CapturedEnd,
   Environment,

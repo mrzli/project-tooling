@@ -116,7 +116,9 @@ checks this.
   not start, and gives `InheritedEnd`. It throws when it cannot open the
   file. `startProgram` is the base for other needs. A runner built on it
   makes its ended form with `endedEnd(status, signal)`, from the child's exit
-  status and `signalCode`, rather than by hand.
+  status and `signalCode`, and its not-started form with
+  `notStartedEnd(end)`, from the `NotStarted` that `startProgram` gives,
+  rather than by hand.
 - `parseWorktreeList` from `bootstrap` parses the output of
   `git worktree list --porcelain -z` into `Worktree`s, the main worktree
   first. The project runs Git itself, with `--porcelain -z`, so that a path
