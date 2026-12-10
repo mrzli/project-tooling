@@ -16,10 +16,19 @@ From the handoff `/tmp/handoff-project-tooling-from-mrzli-jslib-oxfmt-0-81.md`
   `tools/package.json`, `tools/bun.lock`, `tools/project-tooling.json`; sync
   branches in the managed projects.
 - Depends on: none.
-- Status: in progress.
-- Commits: —
-- Times: started 2026-12-10 01:35.
-- Measurements: —
+- Status: integrated. update-deps also moved Oxlint 1.95.0 → 1.96.0.
+  Synced: trading-app and trading-lab (verify passed, branch
+  `sync-project-tooling-012bbea` left to merge); `.meta` failed: its check
+  that the tools' Oxfmt equals its library templates' (0.80.0) fails, so its
+  synced files stay uncommitted in `/tmp/sync-.meta-d1AssE/.meta`.
+- Commits: 012bbea, e2a2f0e.
+- Times: started 2026-12-10 01:35, integrated 2026-12-10 01:46, 11 min
+  (implementer about 9.4 min).
+- Measurements: Haiku; no restarts, stalls or takeovers; Sonnet review: no
+  findings; Opus review: 1 nit (sync's generated commit message omits
+  `tools/bun.lock`; no change), nothing the Sonnet review missed beyond that
+  nit; no fix rounds; first verify passed; implementer about 58k tokens,
+  Sonnet review about 56k, Opus review about 58k.
 
 ## 2. Hand off the sync branches to their projects
 
@@ -31,7 +40,10 @@ From the handoff `/tmp/handoff-project-tooling-from-mrzli-jslib-oxfmt-0-81.md`
   merge anything in other projects from here. Done in the main session.
 - Footprint: none in this repository.
 - Depends on: 1.
-- Status: agreed.
+- `.meta` handoff: finish the sync in the left worktree together with moving
+  its library templates' (`templates/universal`, `templates/react`) Oxfmt
+  to 0.81.0, since its verify needs both equal.
+- Status: in progress.
 - Commits: —
 - Times: —
 - Measurements: —
