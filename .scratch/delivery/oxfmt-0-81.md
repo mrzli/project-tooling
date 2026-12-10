@@ -43,7 +43,8 @@ From the handoff `/tmp/handoff-project-tooling-from-mrzli-jslib-oxfmt-0-81.md`
 - `.meta` handoff: finish the sync in the left worktree together with moving
   its library templates' (`templates/universal`, `templates/react`) Oxfmt
   to 0.81.0, since its verify needs both equal.
-- Status: in progress.
-- Commits: —
-- Times: —
+- Status: done. Handoffs in /tmp: handoff-trading-app-, handoff-trading-lab-
+  and handoff-.meta-from-project-tooling-oxfmt-0-81.md.
+- Commits: none.
+- Times: started 2026-12-10 01:46, done 2026-12-10 01:46.
 - Measurements: —
