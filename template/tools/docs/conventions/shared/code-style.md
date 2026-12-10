@@ -144,9 +144,9 @@ Oxlint enforces `null` with `unicorn/no-null` and the parameters with
 
 The compiler enforces three of these rules: `erasableSyntaxOnly` rejects
 enums, `verbatimModuleSyntax` requires `import type` and `export type` for a
-type, and `isolatedDeclarations` requires explicit types on what a module
-exports. Oxlint enforces interfaces over type aliases for object shapes with
-`typescript/consistent-type-definitions`, the return types in `src/` with
+type, and `isolatedDeclarations` requires explicit types on what a module of
+the source exports. Oxlint enforces interfaces over type aliases for object
+shapes with `typescript/consistent-type-definitions`, the return types in `src/` with
 `typescript/explicit-function-return-type`, and type-only exports, also
 through `export *`, with `typescript/consistent-type-exports`.
 
@@ -190,9 +190,20 @@ How the configurations are built:
   once, with the types of the place where it runs. A file outside those
   folders is not checked, so a new place for code is added to the template's
   configurations first.
+- The configurations differ by their role. Only `tsconfig.src.json`, the
+  published source, is `composite` and sets `isolatedDeclarations` and
+  declaration output. Every other part is only checked: it is not `composite`
+  and sets `noEmit`. So the inferred types of a part's exports, such as a
+  story's in CSF 4, need no annotation and no declaration check.
+- `tsconfig.json` references the configurations that are not `composite`,
+  though TypeScript's project references handbook says a referenced project
+  must be composite. `tsc --build` accepts them anyway, and nothing builds on
+  them, so the handbook's reason does not apply. A TypeScript that rejects it
+  fails `typecheck`, and the fallback is checking those parts with a separate
+  `tsc -p`.
 - `tsconfig.json` names no files and references the configuration of each
   part. The `typecheck` script runs `tsc --build --force`, which checks every
-  referenced configuration and writes their declarations and build
+  referenced configuration, writes the source's declarations and the build
   information to `.scratch/temp/tsc/`. Without `--force`, the build mode
   skips a configuration whose files are older than its build information,
   which can miss a changed dependency, because Bun installs a package's files
