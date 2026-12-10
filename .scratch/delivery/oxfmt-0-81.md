@@ -20,3 +20,18 @@ From the handoff `/tmp/handoff-project-tooling-from-mrzli-jslib-oxfmt-0-81.md`
 - Commits: —
 - Times: started 2026-12-10 01:35.
 - Measurements: —
+
+## 2. Hand off the sync branches to their projects
+
+- Decision: once item 1 is integrated, write handoffs (with the `handoff`
+  skill, saved in `/tmp`, never committed): one per project whose sync
+  branch passed verify, asking its session to review and fast-forward that
+  branch into its main branch under its own rules; and one per project whose
+  sync failed, with the failure details and the left worktree's path. Do not
+  merge anything in other projects from here. Done in the main session.
+- Footprint: none in this repository.
+- Depends on: 1.
+- Status: agreed.
+- Commits: —
+- Times: —
+- Measurements: —
