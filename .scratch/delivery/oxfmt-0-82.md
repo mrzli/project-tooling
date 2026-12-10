@@ -16,10 +16,20 @@ From the handoff `/tmp/handoff-project-tooling-from-mrzli-jslib-oxfmt-0-82.md`
   `tools/package.json`, `tools/bun.lock`, `tools/project-tooling.json`; sync
   branches in the managed projects.
 - Depends on: none.
-- Status: in progress.
-- Commits: —
-- Times: started 2026-12-10 22:58.
-- Measurements: —
+- Status: integrated. update-deps also moved Oxlint 1.96.0 → 1.97.0. No
+  Oxfmt configuration change was needed. Synced: trading-app and
+  trading-lab (verify passed, branch `sync-project-tooling-07c9905` left to
+  merge); `.meta` failed as expected (its React library template still pins
+  Oxfmt 0.81.0), so its synced files stay uncommitted in
+  `/tmp/sync-.meta-9ZAsYF/.meta`.
+- Commits: 07c9905, 424a5c5.
+- Times: started 2026-12-10 22:58, integrated 2026-12-10 23:06, 8 min
+  (implementer about 7.8 min).
+- Measurements: Haiku; no restarts, stalls or takeovers; Sonnet review: no
+  findings; Opus review: 1 nit (generated commit messages lack the
+  Co-Authored-By trailer; outside this change, no fix), nothing else the
+  Sonnet review missed; no fix rounds; first verify passed; implementer
+  about 67k tokens, Sonnet review about 45k, Opus review about 56k.
 
 ## 2. Hand off the sync branches to their projects
 
@@ -33,8 +43,12 @@ From the handoff `/tmp/handoff-project-tooling-from-mrzli-jslib-oxfmt-0-82.md`
   verify needs both equal. Do not merge anything in other projects from
   here. Done in the main session.
 - Footprint: none in this repository.
+- Delivery (user, 2026-12-10): send each handoff as a message to the
+  project's live session; the `.meta` one goes to the parent session that
+  sent this queue's handoff, not to `.meta`'s session. A project with no
+  live session gets a handoff file in `/tmp`.
 - Depends on: 1.
-- Status: agreed.
+- Status: blocked on which sessions to message.
 - Commits: —
 - Times: —
 - Measurements: —
