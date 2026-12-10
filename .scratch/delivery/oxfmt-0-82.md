@@ -48,7 +48,12 @@ From the handoff `/tmp/handoff-project-tooling-from-mrzli-jslib-oxfmt-0-82.md`
   sent this queue's handoff, not to `.meta`'s session. A project with no
   live session gets a handoff file in `/tmp`.
 - Depends on: 1.
-- Status: blocked on which sessions to message.
-- Commits: —
-- Times: —
+- Status: done. Sent to the sessions `Merge and push` (trading-app),
+  `Breakout Replay help popup scroll issue` (trading-lab; `Claude3-1`, a
+  design-only fork, declined it) and `Handoff mrzli-jslib from trading-lab
+  story-playgrounds` (mrzli-jslib, for `.meta`); copies in /tmp as
+  handoff-trading-app-, handoff-trading-lab- and
+  handoff-mrzli-jslib-from-project-tooling-oxfmt-0-82.md.
+- Commits: none.
+- Times: started 2026-12-10 23:06, done 2026-12-10 23:08.
 - Measurements: —
